@@ -28,8 +28,18 @@ export async function clientIp() {
   return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
 }
 
+// Urinishlar sonini tekshiradi va Supabase javob kodini ham qaytaradi (0 = ulanib bo'lmadi).
+export async function allowStatus(key: string, max: number, seconds: number) {
+  try {
+    const res = await sb("/rest/v1/rpc/check_rate_limit", { service: true, method: "POST", body: JSON.stringify({ p_key: key, p_max: max, p_window_seconds: seconds }) });
+    const ok = res.ok && (await res.json()) === true;
+    return { ok, status: res.status };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
 // Cheklov ishlamasa, xavfsizlik uchun rad etamiz.
 export async function allow(key: string, max: number, seconds: number) {
-  const res = await sb("/rest/v1/rpc/check_rate_limit", { service: true, method: "POST", body: JSON.stringify({ p_key: key, p_max: max, p_window_seconds: seconds }) });
-  return res.ok && (await res.json()) === true;
+  return (await allowStatus(key, max, seconds)).ok;
 }
