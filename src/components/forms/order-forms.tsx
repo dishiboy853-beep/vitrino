@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { startTransition, useActionState } from "react";
+import { statusText } from "@/config/status";
 import { submitOrder, trackOrder, type OrderState, type TrackState } from "@/features/orders/actions";
 
 export function OrderForm({ services, selected, name = "", email = "" }: { services: { id: string; title: string }[]; selected?: string; name?: string; email?: string }) {
@@ -44,7 +45,6 @@ export function OrderForm({ services, selected, name = "", email = "" }: { servi
   );
 }
 
-const statusText: Record<string, string> = { NEW: "Yangi", REVIEWING: "Ko‘rib chiqilmoqda", CONTACTED: "Bog‘lanildi", NEGOTIATION: "Kelishilmoqda", IN_PROGRESS: "Jarayonda", COMPLETED: "Bajarildi", CANCELLED: "Bekor qilindi" };
 
 export function TrackForm() {
   const [state, action, pending] = useActionState(trackOrder, {} as TrackState);

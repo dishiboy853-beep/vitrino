@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Header } from "@/components/layout/header";
+import { MobileNav } from "@/components/layout/mobile-nav";
 import { Motion } from "@/components/layout/motion";
 import { Tracker } from "@/components/layout/tracker";
 import { Logo } from "@/components/ui/logo";
@@ -28,6 +29,7 @@ export default async function PublicLayout({ children }: { children: React.React
           <p className="small muted">© {new Date().getFullYear()} VITRINO — Digital Studio</p>
         </div>
       </footer>
+      <MobileNav />
       <Tracker />
     </>
   );

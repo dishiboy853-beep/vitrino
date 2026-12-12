@@ -3,7 +3,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { resources } from "@/config/resources";
 import { homeDefaults } from "@/config/site";
+import { STATUSES, statusText } from "@/config/status";
 import { requireAdmin } from "@/lib/auth";
+import { notifyWatchers } from "@/lib/telegram";
 import { parseResource } from "@/lib/resource-form";
 import { SUPABASE_URL, sb } from "@/lib/supabase";
 
@@ -46,12 +48,18 @@ export async function createUploadUrl(mime: string): Promise<{ upload: string; u
 }
 
 export async function setOrderStatus(id: string, form: FormData) {
+  await changeOrderStatus(id, String(form.get("status")));
+}
+
+// Admin paneldan ham, kanban doskadan ham shu funksiya ishlaydi.
+export async function changeOrderStatus(id: string, status: string): Promise<boolean> {
   const { token } = await requireAdmin();
-  const status = String(form.get("status"));
-  if (!isId(id)) return;
+  if (!isId(id) || !(STATUSES as readonly string[]).includes(status)) return false;
   const res = await sb(`/rest/v1/orders?id=eq.${id}`, { token, method: "PATCH", body: JSON.stringify({ status }) });
   if (!res.ok) throw new Error("Holat o‘zgarmadi");
+  await notifyWatchers(id, `📦 Buyurtma holati: ${statusText[status]}`);
   revalidatePath("/admin", "layout");
+  return true;
 }
 
 export async function saveHome(form: FormData) {

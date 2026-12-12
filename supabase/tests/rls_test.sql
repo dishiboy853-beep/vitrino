@@ -103,3 +103,24 @@ delete from public.blocked_users;
 select public.t_ok((select count(*) from public.create_order('Ochilgan','+998900000004','0123456789ab',true,null,null,null,null,null,'00000000-0000-0000-0000-00000000000b')) = 1, 'blok olingach buyurtma o''tadi');
 select public.t_ok((select user_id from public.orders where phone='+998900000004') = '00000000-0000-0000-0000-00000000000b', 'buyurtma user_id ga bog''langan');
 reset role;
+
+-- 0006: yangi jadvallar
+set role anon;
+select public.t_denied('select * from public.telegram_bots', 'mehmon bot tokenini ko''ra olmaydi');
+select public.t_denied('select * from public.order_messages', 'mehmon suhbatni ko''ra olmaydi');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select public.t_denied('select * from public.telegram_bots', 'hatto admin ham tokenni brauzer kaliti bilan ko''ra olmaydi');
+select public.t_denied('select * from public.telegram_subscribers', 'obunachilar faqat serverda');
+select public.t_ok((select count(*) from public.order_messages) = 0, 'admin suhbatni ko''radi');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select public.t_ok((select count(*) from public.order_messages) = 0, 'oddiy foydalanuvchi suhbat ko''rmaydi');
+select public.t_denied('insert into public.order_messages (order_id, sender, body) values (gen_random_uuid(), ''admin'', ''x'')', 'oddiy foydalanuvchi suhbatga yoza olmaydi');
+select public.t_denied('select public.watch_order(''A'',''B'',gen_random_uuid(),1)', 'oddiy foydalanuvchi watch_order ni chaqira olmaydi');
+set role service_role;
+insert into public.telegram_bots (name, token, webhook_secret) values ('T','123456:abc','s');
+insert into public.order_messages (order_id, sender, body) select id, 'customer', 'salom' from public.orders limit 1;
+select public.t_ok((select count(*) from public.order_messages) = 1, 'server suhbatga yozadi');
+select public.t_ok(public.watch_order('XX','YY',(select id from public.telegram_bots limit 1), 5) = false, 'noto''g''ri kod bilan kuzatib bo''lmaydi');
+select public.t_ok(public.watch_order((select order_number from public.orders limit 1),'ZZ',(select id from public.telegram_bots limit 1), 5) = false, 'noto''g''ri kod 2');
+reset role;

@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../ui/icons";
+import { FavButton } from "./fav-button";
 
 export type Media = {
   id: string; slug: string; kind: "video" | "gallery" | "announcement"; title: string; description: string;
   file_url: string | null; youtube_id: string | null; thumbnail_url: string | null; gallery_urls: string[];
-  tags: string[]; category: string | null; published_at: string;
+  tags: string[]; category: string | null; published_at: string; locked?: boolean;
 };
 
 const kinds = [["all", "Hammasi"], ["video", "Videolar"], ["gallery", "Galereyalar"], ["announcement", "E’lonlar"]];
@@ -19,11 +20,12 @@ function Cover({ item }: { item: Media }) {
     <div className="art">
       {src ? <img src={src} alt="" loading="lazy" /> : <Icon name={item.kind === "video" ? "play" : "image"} size={46} />}
       {item.kind === "video" && <span className="play"><Icon name="play" /></span>}
+      {item.locked && <span className="lockmark" aria-hidden="true">🔒</span>}
     </div>
   );
 }
 
-export function MediaGallery({ items, initialKind = "all" }: { items: Media[]; initialKind?: string }) {
+export function MediaGallery({ items, initialKind = "all", favs = [], loginNext = "/media" }: { items: Media[]; initialKind?: string; favs?: string[]; loginNext?: string }) {
   const [kind, setKind] = useState(initialKind);
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState("");
@@ -109,13 +111,21 @@ export function MediaGallery({ items, initialKind = "all" }: { items: Media[]; i
         {open && (
           <div className="stack">
             <div className="row between"><span className="badge">{label[open.kind]}</span><button type="button" className="btn sm" onClick={close}>Yopish ✕</button></div>
-            {open.kind === "video" && open.youtube_id && (
+            {open.locked && (
+              <div className="lock stack">
+                <div className="screen">{cover(open) && <img src={cover(open)!} alt="" />}<span className="lockmark" aria-hidden="true">🔒</span></div>
+                <b>Bu kontentni ko‘rish uchun hisobingizga kiring</b>
+                <p className="muted small">Google hisobingiz bilan bir bosishda kirasiz. Parol shart emas.</p>
+                <a className="btn primary" href={`/auth/start?provider=google&next=${encodeURIComponent(loginNext)}`}>Google bilan kirish</a>
+              </div>
+            )}
+            {!open.locked && open.kind === "video" && open.youtube_id && (
               <div className="screen"><iframe src={`https://www.youtube-nocookie.com/embed/${open.youtube_id}?autoplay=1&rel=0`} title={open.title} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen /></div>
             )}
-            {open.kind === "video" && !open.youtube_id && open.file_url && (
+            {!open.locked && open.kind === "video" && !open.youtube_id && open.file_url && (
               <div className="screen"><video src={open.file_url} poster={open.thumbnail_url ?? undefined} controls autoPlay playsInline /></div>
             )}
-            {open.kind !== "video" && slides.length > 0 && (
+            {!open.locked && open.kind !== "video" && slides.length > 0 && (
               <>
                 <div className="screen"><img src={slides[slide]} alt={`${open.title} — ${slide + 1}`} /></div>
                 {slides.length > 1 && (
@@ -127,8 +137,8 @@ export function MediaGallery({ items, initialKind = "all" }: { items: Media[]; i
                 )}
               </>
             )}
-            {open.kind !== "video" && slides.length === 0 && open.thumbnail_url && <div className="screen"><img src={open.thumbnail_url} alt="" /></div>}
-            <h2 className="h2">{open.title}</h2>
+            {!open.locked && open.kind !== "video" && slides.length === 0 && open.thumbnail_url && <div className="screen"><img src={open.thumbnail_url} alt="" /></div>}
+            <div className="row between"><h2 className="h2">{open.title}</h2>{!open.locked && <FavButton kind="media" id={open.id} initial={favs.includes(open.id)} />}</div>
             <p className="prose muted">{open.description}</p>
           </div>
         )}

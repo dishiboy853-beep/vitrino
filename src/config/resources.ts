@@ -1,6 +1,6 @@
 // Admin CRUD tavsifi: bitta dvigatel barcha bo'limlarni boshqaradi.
 export type FieldType = "text" | "textarea" | "slug" | "number" | "bool" | "select" | "tags" | "url"
-  | "image" | "video" | "gallery" | "youtube" | "datetime" | "category";
+  | "image" | "video" | "gallery" | "youtube" | "datetime" | "date" | "category";
 export type Field = { name: string; label: string; type: FieldType; required?: boolean; options?: [string, string][] };
 export type Resource = { table: string; title: string; one: string; titleField: string; order: string; fields: Field[] };
 
@@ -62,6 +62,23 @@ export const resources: Record<string, Resource> = {
     fields: [
       { name: "platform", label: "Tarmoq", type: "select", options: [["telegram_channel", "Telegram kanal"], ["telegram_bot", "Telegram bot"], ["youtube", "YouTube"], ["instagram", "Instagram"], ["tiktok", "TikTok"], ["github", "GitHub"], ["linkedin", "LinkedIn"], ["facebook", "Facebook"], ["x", "X"]] },
       f("url", "Havola (https)", "url", true), f("is_visible", "Ko‘rinsin", "bool"), f("sort_order", "Tartib", "number"),
+    ],
+  },
+  tasks: {
+    table: "tasks", title: "Vazifalar", one: "Vazifa", titleField: "title", order: "created_at.desc",
+    fields: [
+      f("title", "Vazifa", "text", true), f("notes", "Izoh", "textarea"), f("due_at", "Muddat (Toshkent vaqti)", "datetime"),
+      { name: "priority", label: "Muhimlik", type: "select", options: [["medium", "O‘rta"], ["high", "Yuqori"], ["low", "Past"]] },
+      { name: "status", label: "Holat", type: "select", options: [["todo", "Qilinadi"], ["doing", "Jarayonda"], ["done", "Bajarildi"]] },
+    ],
+  },
+  finance: {
+    table: "finance_records", title: "Moliya", one: "Yozuv", titleField: "note", order: "occurred_on.desc",
+    fields: [
+      { name: "kind", label: "Turi", type: "select", options: [["payment", "To‘lov (kirim)"], ["advance", "Avans (kirim)"], ["contract", "Shartnoma summasi"], ["expense", "Xarajat"]] },
+      f("amount", "Summa", "number", true),
+      { name: "currency", label: "Valyuta", type: "select", options: [["UZS", "UZS"], ["USD", "USD"]] },
+      f("occurred_on", "Sana", "date"), f("note", "Izoh"),
     ],
   },
 };

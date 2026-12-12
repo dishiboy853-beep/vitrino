@@ -20,7 +20,10 @@ export async function GET(req: NextRequest) {
   const s = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number; user?: { app_metadata?: { provider?: string } } };
   if (!["google", "apple"].includes(s.user?.app_metadata?.provider ?? "")) return fail();
 
-  const out = NextResponse.redirect(`${origin}/order`);
+  const next = req.cookies.get("vc_next")?.value ?? "";
+  const target = /^\/[A-Za-z0-9\-_/?=&.%]*$/.test(next) && !next.startsWith("//") ? next : "/account";
+  const out = NextResponse.redirect(`${origin}${target}`);
+  out.cookies.delete({ name: "vc_next", path: "/auth" });
   const o = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
   out.cookies.set(C_ACCESS, s.access_token, { ...o, maxAge: s.expires_in - 30 });
   out.cookies.set(C_REFRESH, s.refresh_token, { ...o, maxAge: 60 * 60 * 24 * 30 });

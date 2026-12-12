@@ -15,3 +15,9 @@ Apple Sign-In pullik Apple Developer Program (yiliga ~99 USD) talab qiladi. Sozl
 ## Domen
 Vercel → Project → Settings → Domains → Add → domen. Vercel ko'rsatgan DNS yozuvlarini registrator panelida kiriting
 (apex uchun A, www uchun CNAME). Keyin `NEXT_PUBLIC_SITE_URL`, Supabase Site URL va Redirect URLs ni yangilang, Redeploy.
+
+## Telegram botlar (admin panel → Telegram botlar)
+1. @BotFather → /newbot → token oling (chatga yubormang).
+2. Admin panelda "Yangi bot qo'shish" → token → Qo'shish va ulash (NEXT_PUBLIC_SITE_URL https:// bo'lishi shart).
+3. Botga o'zingiz /id deb yozing → chiqqan raqamni "Admin Chat ID" ga yozib Saqlang → "Test xabar".
+4. Mijozlar botda: /start, /status RAQAM KOD, /watch RAQAM KOD, /stop.

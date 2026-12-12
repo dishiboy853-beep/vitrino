@@ -1,6 +1,7 @@
 "use server";
 import { allow, clientIp } from "@/lib/auth";
 import { getCustomer } from "@/lib/customer";
+import { notifyAdmins } from "@/lib/telegram";
 import { isConfigured, sb } from "@/lib/supabase";
 import { parseOrder, sniffFile } from "@/lib/validate";
 
@@ -39,14 +40,7 @@ export async function submitOrder(_: OrderState, form: FormData): Promise<OrderS
     if (!saved) warning = "Buyurtma qabul qilindi, lekin fayl yuklanmadi.";
   }
 
-  const bot = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_ADMIN_CHAT_ID;
-  if (bot && chat) {
-    // Telegram ishlamasa ham buyurtma yo'qolmaydi.
-    await fetch(`https://api.telegram.org/bot${bot}/sendMessage`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(5000),
-      body: JSON.stringify({ chat_id: chat, text: `🆕 Yangi buyurtma ${order.order_number}\n${data.p_name}, ${data.p_phone}\n${data.p_description.slice(0, 500)}` }),
-    }).catch(() => console.error("Telegram xabari yuborilmadi"));
-  }
+  await notifyAdmins(`🆕 Yangi buyurtma ${order.order_number}\n${data.p_name}, ${data.p_phone}\n${data.p_description.slice(0, 500)}`);
   return { number: order.order_number, code: order.tracking_code, warning };
 }
 

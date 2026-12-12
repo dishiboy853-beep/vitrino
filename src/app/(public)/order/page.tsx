@@ -14,7 +14,7 @@ export default async function OrderPage({ searchParams }: { searchParams: Promis
   return (
     <section className="section two">
       <div className="stack"><h1 className="h1">Loyihangizni <span className="grad">boshlaymiz.</span></h1><p className="muted">Google{process.env.NEXT_PUBLIC_APPLE_LOGIN === "1" ? " yoki Apple" : ""} hisobingiz bilan kiring, so‘ng buyurtma yuboring. Yuborganingizdan keyin buyurtma raqami va maxfiy kod olasiz.</p></div>
-      {!customer ? <CustomerLogin error={auth === "error"} /> : customer.blocked ? (
+      {!customer ? <CustomerLogin error={auth === "error"} next="/order" /> : customer.blocked ? (
         <div className="card stack" role="alert"><h2 className="h2">Hisobingiz bloklangan</h2><p className="muted">Bu hisob bilan buyurtma berib bo‘lmaydi. Xato deb o‘ylasangiz, biz bilan bog‘laning.</p>
           <form action={customerLogout}><button className="btn">Chiqish</button></form></div>
       ) : (

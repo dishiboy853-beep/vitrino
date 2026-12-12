@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { setOrderStatus } from "@/features/admin/actions";
 import { requireAdmin } from "@/lib/auth";
 import { list, sb } from "@/lib/supabase";
@@ -20,7 +21,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   }));
   return (
     <div className="stack page">
-      <h1 className="h2">Buyurtmalar</h1>
+      <div className="row between"><h1 className="h2">Buyurtmalar</h1><span className="row"><Link className="btn sm" href="/admin/board">Doska</Link><a className="btn sm" href="/admin/export-csv?t=orders">⬇ CSV</a></span></div>
       <form className="row">
         <input className="input" style={{ maxWidth: 260 }} name="q" defaultValue={q} placeholder="Qidirish..." aria-label="Qidirish" />
         <select className="input" style={{ maxWidth: 200 }} name="status" defaultValue={status} aria-label="Holat"><option value="">Barcha holatlar</option>{statuses.map((s) => <option key={s}>{s}</option>)}</select>
@@ -29,7 +30,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       {orders.length === 0 && <p className="empty">Buyurtma topilmadi.</p>}
       {orders.map((o) => (
         <article key={o.id} className="card stack">
-          <div className="row between"><b>{o.order_number} · {o.name}</b><span className="badge">{o.status}</span></div>
+          <div className="row between"><Link href={`/admin/orders/${o.id}`}><b>{o.order_number} · {o.name}</b></Link><span className="badge">{o.status}</span></div>
           <p className="small muted">{o.phone}{o.telegram ? ` · ${o.telegram}` : ""}{o.email ? ` · ${o.email}` : ""} · {o.created_at.slice(0, 10)}</p>
           <p className="prose small">{o.description}</p>
           <p className="small muted">Budjet: {o.budget ?? "—"} · Muddat: {o.deadline ?? "—"}</p>

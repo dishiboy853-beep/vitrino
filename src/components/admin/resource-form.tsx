@@ -17,6 +17,7 @@ function Control({ field, value, isNew, categories }: { field: Field; value: unk
     return <select name={name} defaultValue={text || options[0][0]}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>;
   }
   if (type === "bool") return <input type="checkbox" name={name} defaultChecked={isNew ? name === "is_visible" : value === true} style={{ width: 22, height: 22 }} />;
+  if (type === "date") return <input type="date" name={name} defaultValue={text.slice(0, 10)} />;
   if (type === "datetime") return <input type="datetime-local" name={name} defaultValue={local(value)} />;
   const shown = type === "youtube" && text ? `https://youtu.be/${text}` : text;
   return <input name={name} type={type === "number" ? "number" : "text"} step="any" defaultValue={shown} required={required} />;

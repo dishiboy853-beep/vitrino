@@ -28,4 +28,5 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/admin/:path*", "/order/:path*", "/order"] };
+// Barcha sahifalar (statik fayllar va API dan tashqari): mijoz sessiyasi muddati tugasa o'zi yangilanadi.
+export const config = { matcher: ["/((?!_next/|api/|auth/|favicon|.*\\..*).*)"] };

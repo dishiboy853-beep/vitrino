@@ -5,22 +5,24 @@ import { Icon, type IconName } from "@/components/ui/icons";
 import { HeroLogo } from "@/components/ui/logo";
 import { showcase } from "@/config/site";
 import { getHome } from "@/lib/settings";
+import { gateMedia } from "@/lib/media-gate";
 import { list } from "@/lib/supabase";
 
 const directions: [IconName, string, string][] = [["phone", "Mobil ilovalar", "Android & iOS"], ["globe", "Veb-saytlar", "Website"], ["send", "Telegram botlar", "AI Botlar"], ["ai", "AI yechimlar", "Automation"]];
 const techs = ["Next.js", "React", "Flutter", "Swift", "Kotlin", "Node.js", "Python", "Supabase", "Telegram API", "AI / LLM", "Figma", "PostgreSQL"];
 const steps = [["Suhbat", "Maqsad va talablarni aniqlaymiz."], ["Dizayn", "Ko‘rinish va tuzilmani kelishamiz."], ["Ishlab chiqish", "Bosqichma-bosqich yaratib, ko‘rsatib boramiz."], ["Topshirish", "Sinab, ishga tushiramiz va qo‘llab-quvvatlaymiz."]];
-const faq = [["Buyurtma berish uchun ro‘yxatdan o‘tish kerakmi?", "Yo‘q. Formani to‘ldirsangiz kifoya."], ["Narx qanday belgilanadi?", "Loyiha hajmi va murakkabligiga qarab, talablarni muhokama qilgandan keyin."], ["Buyurtma holatini qanday bilaman?", "Sizga berilgan buyurtma raqami va maxfiy kod orqali tekshirasiz."]];
+const faq = [["Buyurtma berish uchun hisob kerakmi?", "Ha. Google hisobingiz bilan bir bosishda kirasiz, so‘ng formani to‘ldirasiz."], ["Narx qanday belgilanadi?", "Loyiha hajmi va murakkabligiga qarab, talablarni muhokama qilgandan keyin."], ["Buyurtma holatini qanday bilaman?", "Sizga berilgan buyurtma raqami va maxfiy kod orqali tekshirasiz."]];
 
 export default async function HomePage() {
   const now = new Date().toISOString();
   const live = `status=neq.draft&published_at=lte.${now}`;
-  const [home, published, media, reviews] = await Promise.all([
+  const [home, published, mediaRaw, reviews] = await Promise.all([
     getHome(),
     list<Project>(`projects?select=*,project_categories(name)&${live}&order=is_featured.desc,published_at.desc&limit=3`),
     list<Media>(`media_items?select=*&${live}&order=published_at.desc&limit=4`),
     list<{ id: string; author_name: string; author_role: string | null; body: string; rating: number }>("reviews?select=*&is_published=eq.true&order=created_at.desc&limit=3"),
   ]);
+  const { items: media } = await gateMedia(mediaRaw);
   const projects = published.length ? published : showcase;
   const stats: [IconName, string, string][] = [["rocket", home.stat1, home.stat1Label], ["users", home.stat2, home.stat2Label], ["star", home.stat3, home.stat3Label], ["bolt", home.stat4, home.stat4Label]];
   return (

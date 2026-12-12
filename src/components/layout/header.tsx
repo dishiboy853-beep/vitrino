@@ -23,6 +23,7 @@ export function Header() {
         </nav>
         <div className="row" style={{ flexWrap: "nowrap" }}>
           <ThemeToggle />
+          <Link href="/account" className="round" aria-label="Hisobim"><Icon name="users" size={18} /></Link>
           <Link href="/order" className="btn primary sm cta"><Icon name="send" size={16} />Buyurtma berish<Icon name="arrow" size={16} /></Link>
           <button type="button" className="round burger" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menyu"><Icon name="menu" /></button>
         </div>

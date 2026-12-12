@@ -40,8 +40,12 @@ export function parseResource(res: Resource, form: FormData, now = new Date()) {
         row[field.name] = raw; break;
       }
       case "datetime": row[field.name] = raw ? new Date(`${raw}:00+05:00`).toISOString() : null; break;
+      case "date":
+        if (raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) fail("sanani to‘g‘ri kiriting");
+        if (raw) row[field.name] = raw;
+        break;
       case "category": row[field.name] = raw || null; break;
-      default: row[field.name] = raw || (["author_role", "category", "duration_text", "cta_text", "seo_title", "seo_description"].includes(field.name) ? null : "");
+      default: row[field.name] = raw || (["author_role", "category", "note", "duration_text", "cta_text", "seo_title", "seo_description"].includes(field.name) ? null : "");
     }
   }
   if (row.status === "published" && !row.published_at) row.published_at = now.toISOString();
