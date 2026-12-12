@@ -1,0 +1,83 @@
+\set ON_ERROR_STOP on
+create function public.t_ok(cond boolean, name text) returns void language plpgsql as $$
+begin
+  if cond is not true then raise exception 'FAIL: %', name; end if;
+  raise notice 'PASS: %', name;
+end $$;
+create function public.t_denied(q text, name text) returns void language plpgsql as $$
+begin
+  begin execute q;
+  exception when insufficient_privilege then raise notice 'PASS: %', name; return;
+  end;
+  raise exception 'FAIL (ruxsat berildi): %', name;
+end $$;
+grant execute on function public.t_ok(boolean,text), public.t_denied(text,text) to anon, authenticated, service_role;
+
+insert into auth.users values ('00000000-0000-0000-0000-00000000000a','admin@test.local'),
+                              ('00000000-0000-0000-0000-00000000000b','user@test.local');
+insert into public.user_roles values ('00000000-0000-0000-0000-00000000000a','admin');
+insert into public.projects (title, slug, status, published_at) values
+  ('Ochiq','ochiq','published', now() - interval '1 day'),
+  ('Qoralama','qoralama','draft', null),
+  ('Kelajak','kelajak','scheduled', now() + interval '1 day');
+insert into public.site_settings (key, scope, value) values ('hero','draft','1'), ('hero','published','2');
+
+set role service_role;
+create temp table o as select * from public.create_order('Test Mijoz','+998901234567','Test loyiha tavsifi', true);
+grant select on o to anon, authenticated;
+select public.t_ok((select count(*) from o) = 1, 'buyurtma yaratildi');
+select public.t_ok((select count(*) from public.track_order((select order_number from o),(select tracking_code from o))) = 1, 'to''g''ri kod bilan kuzatish');
+select public.t_ok((select count(*) from public.track_order((select order_number from o),'000000000000')) = 0, 'noto''g''ri kod hech narsa bermaydi');
+select public.t_ok((select tracking_code_hash <> (select tracking_code from o) from public.orders), 'kod ochiq matnda saqlanmaydi');
+select public.t_ok(public.check_rate_limit('k',2,60) and public.check_rate_limit('k',2,60) and not public.check_rate_limit('k',2,60), 'rate limit 3-urinishni bloklaydi');
+reset role;
+
+set role anon;
+select public.t_ok((select array_agg(slug) from public.projects) = array['ochiq'], 'mehmon faqat nashr qilinganni ko''radi');
+select public.t_ok((select count(*) from public.site_settings) = 1, 'mehmon qoralama sozlamani ko''rmaydi');
+select public.t_denied('select * from public.orders', 'mehmon buyurtmalarni o''qiy olmaydi');
+select public.t_denied('select * from public.clients', 'mehmon mijozlarni o''qiy olmaydi');
+select public.t_denied('insert into public.services(title,slug) values (''x'',''x'')', 'mehmon xizmat qo''sha olmaydi');
+select public.t_denied('select * from public.create_order(''A B'',''+998900000000'',''0123456789ab'',true)', 'mehmon create_order ni chaqira olmaydi');
+select public.t_denied('select * from public.track_order(''a'',''b'')', 'mehmon track_order ni chaqira olmaydi');
+select public.t_denied('insert into storage.objects(bucket_id,name) values (''media'',''x'')', 'mehmon fayl yuklay olmaydi');
+reset role;
+
+-- Roli yo'q, ro'yxatdan o'tgan foydalanuvchi
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select public.t_ok(not public.is_admin(), 'oddiy foydalanuvchi admin emas');
+select public.t_ok((select count(*) from public.orders) = 0, 'oddiy foydalanuvchi buyurtmalarni ko''rmaydi');
+select public.t_ok((select count(*) from public.audit_logs) = 0, 'oddiy foydalanuvchi auditni ko''rmaydi');
+select public.t_denied('insert into public.services(title,slug) values (''x'',''x'')', 'oddiy foydalanuvchi yoza olmaydi');
+select public.t_denied('insert into public.user_roles values (''00000000-0000-0000-0000-00000000000b'',''admin'')', 'o''ziga admin roli bera olmaydi');
+select public.t_denied('insert into storage.objects(bucket_id,name) values (''media'',''x'')', 'oddiy foydalanuvchi fayl yuklay olmaydi');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select public.t_ok(public.is_admin(), 'admin aniqlanadi');
+select public.t_ok((select count(*) from public.orders) = 1, 'admin buyurtmani ko''radi');
+select public.t_ok((select count(*) from public.projects) = 3, 'admin qoralamalarni ko''radi');
+update public.orders set status = 'REVIEWING';
+select public.t_ok((select count(*) from public.order_events) = 2, 'holat o''zgarishi tarixga yozildi');
+select public.t_ok(exists(select 1 from public.audit_logs where entity='orders' and action='UPDATE'), 'admin amali auditga yozildi');
+select public.t_denied('delete from public.audit_logs', 'audit logni o''chirib bo''lmaydi');
+insert into storage.objects(bucket_id,name) values ('media','a.png');
+select public.t_ok(true, 'admin fayl yuklay oladi');
+reset role;
+select public.t_ok((select bool_and(relrowsecurity) from pg_class where relnamespace='public'::regnamespace and relkind='r'), 'barcha jadvallarda RLS yoqilgan');
+do $$ begin
+  insert into public.user_roles values ('00000000-0000-0000-0000-00000000000b','admin');
+  raise exception 'FAIL: ikkinchi admin yaratildi';
+exception when unique_violation then raise notice 'PASS: ikkinchi admin bloklandi';
+end $$;
+
+insert into public.analytics_events (event, path) values ('page_view','/'), ('page_view','/media');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select public.t_ok((select count(*) = 7 and sum(views) = 2 from public.daily_views(7)), 'admin statistikani ko''radi');
+select public.t_ok((select count(*) from public.top_paths(7)) = 2, 'mashhur sahifalar');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select public.t_ok((select sum(views) from public.daily_views(7)) = 0, 'oddiy foydalanuvchiga statistika 0');
+set role anon;
+select public.t_denied('select * from public.daily_views(7)', 'mehmon statistikani chaqira olmaydi');
+reset role;
