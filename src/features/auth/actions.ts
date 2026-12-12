@@ -1,12 +1,13 @@
 "use server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ACCESS, REFRESH, allow, clientIp, cookieOptions, getAdmin } from "@/lib/auth";
+import { ACCESS, REFRESH, allow, allowStatus, clientIp, cookieOptions, getAdmin } from "@/lib/auth";
 import { isConfigured, sb } from "@/lib/supabase";
 
 export async function login(_: string, form: FormData): Promise<string> {
   if (!isConfigured()) return "Supabase sozlanmagan. .env.local faylini to‘ldiring.";
-  if (!(await allow(`login:${await clientIp()}`, 5, 900))) return "Urinishlar ko‘p. 15 daqiqadan keyin qayta urinib ko‘ring.";
+  const rate = await allowStatus(`login:${await clientIp()}`, 5, 900);
+  if (!rate.ok) return rate.status === 200 ? "Urinishlar ko‘p. 15 daqiqadan keyin qayta urinib ko‘ring." : `Bazaga ulanishda xato (kod ${rate.status}). Vercel o‘zgaruvchilarini tekshiring.`;
   const res = await sb("/auth/v1/token?grant_type=password", {
     method: "POST", body: JSON.stringify({ email: String(form.get("email")), password: String(form.get("password")) }),
   });

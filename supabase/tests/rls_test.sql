@@ -81,3 +81,25 @@ select public.t_ok((select sum(views) from public.daily_views(7)) = 0, 'oddiy fo
 set role anon;
 select public.t_denied('select * from public.daily_views(7)', 'mehmon statistikani chaqira olmaydi');
 reset role;
+
+-- 0005: bloklash va foydalanuvchiga bog'langan buyurtma
+set role anon;
+select public.t_denied('select * from public.blocked_users', 'mehmon bloklanganlarni ko''ra olmaydi');
+select public.t_denied('select * from public.create_order(''A B'',''+998900000001'',''0123456789ab'',true,null,null,null,null,null,''00000000-0000-0000-0000-00000000000b'')', 'mehmon create_order (user_id) ni chaqira olmaydi');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select public.t_ok((select count(*) from public.blocked_users) = 0, 'oddiy foydalanuvchi bloklanganlarni ko''rmaydi');
+select public.t_denied('insert into public.blocked_users (user_id) values (''00000000-0000-0000-0000-00000000000a'')', 'oddiy foydalanuvchi blok qo''ya olmaydi');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into public.blocked_users (user_id, reason) values ('00000000-0000-0000-0000-00000000000b', 'test');
+select public.t_ok((select count(*) from public.blocked_users) = 1, 'admin blok qo''yadi va ko''radi');
+set role service_role;
+select public.t_ok((select count(*) from public.create_order('Mijoz','+998900000002','0123456789ab',true,null,null,null,null,null,null)) = 1, 'blokdan tashqari buyurtma o''tadi');
+do $$ begin
+  perform * from public.create_order('Bloklangan','+998900000003','0123456789ab',true,null,null,null,null,null,'00000000-0000-0000-0000-00000000000b');
+  raise exception 'FAIL: bloklangan foydalanuvchi buyurtma berdi';
+exception when insufficient_privilege then raise notice 'PASS: bloklangan foydalanuvchi buyurtma bera olmaydi'; end $$;
+delete from public.blocked_users;
+select public.t_ok((select count(*) from public.create_order('Ochilgan','+998900000004','0123456789ab',true,null,null,null,null,null,'00000000-0000-0000-0000-00000000000b')) = 1, 'blok olingach buyurtma o''tadi');
+select public.t_ok((select user_id from public.orders where phone='+998900000004') = '00000000-0000-0000-0000-00000000000b', 'buyurtma user_id ga bog''langan');
+reset role;

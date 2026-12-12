@@ -236,3 +236,9 @@ html.js [data-r]:not(.in){opacity:0;translate:0 34px;scale:.97}
 
 @media(max-width:700px){.aurora i{filter:blur(60px)}.aurora::after,.hero .orb{transform:none!important}.marquee div{animation-duration:48s}}
 @media(prefers-reduced-motion:reduce){html.js [data-r]:not(.in){opacity:1!important;translate:none!important;scale:none!important}}
+
+/* Mijoz kirishi */
+.login-card{max-width:520px}.btn.social{width:100%;justify-content:center;padding:14px 22px;background:#fff;color:#1b1f2a;border-color:#fff}
+.btn.social:hover{box-shadow:0 10px 30px rgb(22 139 255/.35)}
+.who{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+form.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}form.inline input{min-width:0;max-width:180px}

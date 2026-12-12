@@ -3,7 +3,7 @@ import Link from "next/link";
 import { startTransition, useActionState } from "react";
 import { submitOrder, trackOrder, type OrderState, type TrackState } from "@/features/orders/actions";
 
-export function OrderForm({ services, selected }: { services: { id: string; title: string }[]; selected?: string }) {
+export function OrderForm({ services, selected, name = "", email = "" }: { services: { id: string; title: string }[]; selected?: string; name?: string; email?: string }) {
   const [state, action, pending] = useActionState(submitOrder, {} as OrderState);
   if (state.number) {
     return (
@@ -21,10 +21,10 @@ export function OrderForm({ services, selected }: { services: { id: string; titl
   // React 19 formani amaldan keyin tozalaydi; onSubmit orqali yuborib, kiritilgan matnni saqlaymiz.
   return (
     <form className="card stack" onSubmit={(e) => { e.preventDefault(); const data = new FormData(e.currentTarget); startTransition(() => action(data)); }}>
-      <label className="field">Ismingiz *<input name="name" required minLength={2} maxLength={120} autoComplete="name" />{err("name")}</label>
+      <label className="field">Ismingiz *<input name="name" defaultValue={name} required minLength={2} maxLength={120} autoComplete="name" />{err("name")}</label>
       <label className="field">Telefon *<input name="phone" type="tel" required placeholder="+998 90 123 45 67" autoComplete="tel" />{err("phone")}</label>
       <label className="field">Telegram username<input name="telegram" placeholder="@username" />{err("telegram")}</label>
-      <label className="field">Email (ixtiyoriy)<input name="email" type="email" autoComplete="email" />{err("email")}</label>
+      <label className="field">Email (ixtiyoriy)<input name="email" type="email" defaultValue={email} autoComplete="email" />{err("email")}</label>
       <label className="field">Xizmat turi
         <select name="service" defaultValue={selected ?? ""}>
           <option value="">Tanlang</option>

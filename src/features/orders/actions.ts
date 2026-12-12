@@ -1,5 +1,6 @@
 "use server";
 import { allow, clientIp } from "@/lib/auth";
+import { getCustomer } from "@/lib/customer";
 import { isConfigured, sb } from "@/lib/supabase";
 import { parseOrder, sniffFile } from "@/lib/validate";
 
@@ -7,6 +8,9 @@ export type OrderState = { errors?: Record<string, string>; message?: string; nu
 
 export async function submitOrder(_: OrderState, form: FormData): Promise<OrderState> {
   if (form.get("website")) return { message: "So‘rov rad etildi." }; // botlar uchun yashirin maydon
+  const customer = await getCustomer();
+  if (!customer) return { message: "Buyurtma berish uchun Google yoki Apple hisobingiz bilan kiring." };
+  if (customer.blocked) return { message: "Hisobingiz bloklangan. Buyurtma berish mumkin emas." };
   const { data, errors } = parseOrder(form);
   if (!data) return { errors };
 
@@ -23,7 +27,7 @@ export async function submitOrder(_: OrderState, form: FormData): Promise<OrderS
   if (!isConfigured()) return { message: "Buyurtma qabul qilish hali sozlanmagan." };
   if (!(await allow(`order:${await clientIp()}`, 5, 3600))) return { message: "Juda ko‘p urinish. Keyinroq qayta urinib ko‘ring." };
 
-  const res = await sb("/rest/v1/rpc/create_order", { service: true, method: "POST", body: JSON.stringify(data) });
+  const res = await sb("/rest/v1/rpc/create_order", { service: true, method: "POST", body: JSON.stringify({ ...data, p_user_id: customer.id }) });
   if (!res.ok) return { message: "Buyurtma saqlanmadi. Qayta urinib ko‘ring." };
   const [order] = (await res.json()) as { order_id: string; order_number: string; tracking_code: string }[];
 

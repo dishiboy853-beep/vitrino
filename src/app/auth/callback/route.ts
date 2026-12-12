@@ -1,0 +1,29 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { C_ACCESS, C_REFRESH } from "@/lib/customer";
+import { sb } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  const origin = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || req.nextUrl.origin;
+  const fail = () => {
+    const r = NextResponse.redirect(`${origin}/order?auth=error`);
+    r.cookies.delete({ name: "vc_verifier", path: "/auth" });
+    return r;
+  };
+  const code = req.nextUrl.searchParams.get("code");
+  const verifier = req.cookies.get("vc_verifier")?.value;
+  if (!code || !verifier) return fail();
+
+  const res = await sb("/auth/v1/token?grant_type=pkce", { method: "POST", body: JSON.stringify({ auth_code: code, code_verifier: verifier }) }).catch(() => null);
+  if (!res?.ok) return fail();
+  const s = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number; user?: { app_metadata?: { provider?: string } } };
+  if (!["google", "apple"].includes(s.user?.app_metadata?.provider ?? "")) return fail();
+
+  const out = NextResponse.redirect(`${origin}/order`);
+  const o = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
+  out.cookies.set(C_ACCESS, s.access_token, { ...o, maxAge: s.expires_in - 30 });
+  out.cookies.set(C_REFRESH, s.refresh_token, { ...o, maxAge: 60 * 60 * 24 * 30 });
+  out.cookies.delete({ name: "vc_verifier", path: "/auth" });
+  return out;
+}

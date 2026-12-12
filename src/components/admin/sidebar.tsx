@@ -7,7 +7,7 @@ import { Logo } from "../ui/logo";
 
 const links: [string, string, IconName][] = [
   ["/admin", "Boshqaruv", "home"], ["/admin/projects", "Loyihalar", "folder"], ["/admin/media", "Media markazi", "image"], ["/admin/services", "Xizmatlar", "grid"],
-  ["/admin/orders", "Buyurtmalar", "cart"], ["/admin/clients", "Mijozlar", "users"], ["/admin/blog", "Blog", "doc"], ["/admin/news", "Yangiliklar", "doc"], ["/admin/guides", "Qo‘llanmalar", "doc"],
+  ["/admin/orders", "Buyurtmalar", "cart"], ["/admin/clients", "Mijozlar", "users"], ["/admin/users", "Foydalanuvchilar", "shield"], ["/admin/blog", "Blog", "doc"], ["/admin/news", "Yangiliklar", "doc"], ["/admin/guides", "Qo‘llanmalar", "doc"],
   ["/admin/reviews", "Sharhlar", "star"], ["/admin/socials", "Ijtimoiy tarmoqlar", "send"], ["/admin/design", "Sayt dizayni va SEO", "gear"], ["/admin/analytics", "Analitika", "chart"],
   ["/admin/security", "Xavfsizlik", "shield"], ["/admin/backups", "Zaxira nusxalari", "save"],
 ];
