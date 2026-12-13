@@ -2,10 +2,11 @@ import Link from "next/link";
 import { MediaGallery, type Media } from "@/components/media/media-gallery";
 import { gateMedia } from "@/lib/media-gate";
 import { favoriteIds } from "@/lib/favorites";
+import { nowMinute } from "@/lib/time";
 import { list } from "@/lib/supabase";
 
 export async function MediaCenter({ kind }: { kind?: string }) {
-  const raw = await list<Media>(`media_items?select=*&status=neq.draft&published_at=lte.${new Date().toISOString()}&order=published_at.desc&limit=200`);
+  const raw = await list<Media>(`media_items?select=*&status=neq.draft&published_at=lte.${nowMinute()}&order=published_at.desc&limit=200`, { revalidate: 30 });
   const { items, open } = await gateMedia(raw);
   const favs = open ? await favoriteIds("media") : [];
   return (

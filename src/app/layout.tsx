@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { Manrope } from "next/font/google";
+import { Manrope, Sora } from "next/font/google";
 import { getHome } from "@/lib/settings";
 import "@/styles/globals.css";
 
 const manrope = Manrope({ subsets: ["latin", "latin-ext"], variable: "--font-manrope" });
+const sora = Sora({ subsets: ["latin", "latin-ext"], variable: "--font-display", weight: ["600", "700", "800"] });
 
 export async function generateMetadata(): Promise<Metadata> {
   const home = await getHome();
@@ -21,7 +22,7 @@ document.documentElement.dataset.theme=t==="light"?"light":"dark"})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="uz" className={manrope.variable} data-theme="dark" suppressHydrationWarning>
+    <html lang="uz" className={`${manrope.variable} ${sora.variable}`} data-theme="dark" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>{children}</body>
     </html>

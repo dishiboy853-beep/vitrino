@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { bulkSetStatus } from "@/features/admin/extra-actions";
 import { setOrderStatus } from "@/features/admin/actions";
 import { LiveRefresh } from "@/components/layout/live-refresh";
 import { requireAdmin } from "@/lib/auth";
@@ -27,19 +29,20 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <form className="row">
         <input className="input" style={{ maxWidth: 260 }} name="q" defaultValue={q} placeholder="Qidirish..." aria-label="Qidirish" />
         <select className="input" style={{ maxWidth: 200 }} name="status" defaultValue={status} aria-label="Holat"><option value="">Barcha holatlar</option>{statuses.map((s) => <option key={s}>{s}</option>)}</select>
-        <button className="btn sm">Filtrlash</button>
+        <SubmitButton className="btn sm">Filtrlash</SubmitButton>
       </form>
       {orders.length === 0 && <p className="empty">Buyurtma topilmadi.</p>}
+      <form id="bulk" action={bulkSetStatus} className="row card bulkbar"><span className="small">Tanlanganlar uchun:</span><select className="input" style={{ maxWidth: 200 }} name="status" aria-label="Holat">{statuses.map((s) => <option key={s}>{s}</option>)}</select><SubmitButton className="btn sm primary">Holatni qo‘llash</SubmitButton></form>
       {orders.map((o) => (
         <article key={o.id} className="card stack">
-          <div className="row between"><Link href={`/admin/orders/${o.id}`}><b>{o.order_number} · {o.name}</b></Link><span className="badge">{o.status}</span></div>
+          <div className="row between"><span className="row" style={{ gap: 10, flexWrap: "nowrap" }}><input type="checkbox" form="bulk" name="ids" value={o.id} aria-label={`${o.order_number} ni tanlash`} /><Link href={`/admin/orders/${o.id}`}><b>{o.order_number} · {o.name}</b></Link></span><span className="badge">{o.status}</span></div>
           <p className="small muted">{o.phone}{o.telegram ? ` · ${o.telegram}` : ""}{o.email ? ` · ${o.email}` : ""} · {o.created_at.slice(0, 10)}</p>
           <p className="prose small">{o.description}</p>
           <p className="small muted">Budjet: {o.budget ?? "—"} · Muddat: {o.deadline ?? "—"}</p>
           {o.order_files.map((f) => links.has(f.storage_path) && <a key={f.storage_path} className="link small" href={links.get(f.storage_path)} target="_blank" rel="noopener noreferrer">📎 {f.file_name}</a>)}
           <form action={setOrderStatus.bind(null, o.id)} className="row">
             <select key={o.status} className="input" style={{ maxWidth: 200 }} name="status" defaultValue={o.status} aria-label="Yangi holat">{statuses.map((s) => <option key={s}>{s}</option>)}</select>
-            <button className="btn sm primary">Holatni saqlash</button>
+            <SubmitButton className="btn sm primary">Holatni saqlash</SubmitButton>
           </form>
         </article>
       ))}

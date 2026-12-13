@@ -5,7 +5,7 @@ import { adminSearch, type Hit } from "@/features/admin/extra-actions";
 
 const pages: Hit[] = [
   ["/admin", "Boshqaruv"], ["/admin/orders", "Buyurtmalar"], ["/admin/board", "Buyurtmalar doskasi"], ["/admin/clients", "Mijozlar"], ["/admin/users", "Foydalanuvchilar"],
-  ["/admin/bots", "Telegram botlar"], ["/admin/tasks", "Vazifalar"], ["/admin/finance", "Moliya"], ["/admin/notifications", "Bildirishnomalar"], ["/admin/projects", "Loyihalar"],
+  ["/admin/bots", "Telegram botlar"], ["/admin/tasks", "Vazifalar"], ["/admin/finance", "Moliya"], ["/admin/notifications", "Bildirishnomalar"], ["/admin/audit", "Audit jurnali"], ["/admin/site-mode", "Sayt rejimi"], ["/admin/health", "Tizim tekshiruvi"], ["/admin/projects", "Loyihalar"],
   ["/admin/media", "Media markazi"], ["/admin/services", "Xizmatlar"], ["/admin/analytics", "Analitika"], ["/admin/design", "Sayt dizayni"], ["/admin/security", "Xavfsizlik"],
 ].map(([href, title]) => ({ href, title, sub: "Sahifa" }));
 

@@ -4,16 +4,18 @@ const PUBLIC_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
 export const isConfigured = () => Boolean(SUPABASE_URL && PUBLIC_KEY);
 
 export type Row = Record<string, unknown> & { id: string };
-type Auth = { token?: string; service?: boolean };
+type Auth = { token?: string; service?: boolean; revalidate?: number };
 
 export async function sb(path: string, init: RequestInit & Auth = {}): Promise<Response> {
-  const { token, service, headers, ...rest } = init;
+  const { token, service, headers, revalidate, ...rest } = init;
   const key = service ? (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "") : PUBLIC_KEY;
   const h: Record<string, string> = { apikey: key, ...(headers as Record<string, string>) };
   if (token) h.Authorization = `Bearer ${token}`;
   else if (key.startsWith("eyJ")) h.Authorization = `Bearer ${key}`;
   if (typeof rest.body === "string") h["Content-Type"] = "application/json";
-  return fetch(`${SUPABASE_URL}${path}`, { ...rest, headers: h, cache: "no-store" });
+  // revalidate: faqat ommaviy (shaxsiy bo'lmagan) o'qishlar uchun — sayt tezroq ochiladi.
+  const cacheOpt = revalidate && !token && !service && !rest.method ? { next: { revalidate } } : { cache: "no-store" as const };
+  return fetch(`${SUPABASE_URL}${path}`, { ...rest, headers: h, ...cacheOpt });
 }
 
 // Ommaviy sahifalar: xato bo'lsa bo'sh ro'yxat (sahifa yiqilmaydi, xato logga yoziladi).

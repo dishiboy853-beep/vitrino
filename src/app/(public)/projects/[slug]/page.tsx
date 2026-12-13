@@ -7,11 +7,12 @@ import { CustomerLogin } from "@/components/forms/customer-login";
 import { FavButton } from "@/components/media/fav-button";
 import { getCustomer } from "@/lib/customer";
 import { favoriteIds } from "@/lib/favorites";
+import { nowMinute } from "@/lib/time";
 import { list } from "@/lib/supabase";
 
 type Full = Project & { description: string; demo_url: string | null; github_url: string | null; video_url: string | null; seo_title: string | null; seo_description: string | null };
 type Props = { params: Promise<{ slug: string }> };
-const get = cache(async (slug: string) => (await list<Full>(`projects?select=*,project_categories(name)&slug=eq.${encodeURIComponent(slug)}&status=neq.draft&published_at=lte.${new Date().toISOString()}`))[0] ?? (showcase.find((p) => p.slug === slug) as Full | undefined));
+const get = cache(async (slug: string) => (await list<Full>(`projects?select=*,project_categories(name)&slug=eq.${encodeURIComponent(slug)}&status=neq.draft&published_at=lte.${nowMinute()}`))[0] ?? (showcase.find((p) => p.slug === slug) as Full | undefined));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await get((await params).slug);

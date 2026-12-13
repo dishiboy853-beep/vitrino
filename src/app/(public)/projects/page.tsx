@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProjectCard, type Project } from "@/components/sections/cards";
 import { showcase } from "@/config/site";
+import { nowMinute } from "@/lib/time";
 import { list } from "@/lib/supabase";
 
 export const metadata: Metadata = { title: "Loyihalar" };
@@ -14,7 +15,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const categories = await list<{ id: string; name: string }>("project_categories?select=id,name&order=sort_order");
   const category = categories.find((c) => c.id === sp.category)?.id;
   const sort = sp.sort === "title" ? "title.asc" : sp.sort === "old" ? "published_at.asc" : "published_at.desc";
-  const filter = `status=neq.draft&published_at=lte.${new Date().toISOString()}${category ? `&category_id=eq.${category}` : ""}${q ? `&or=${encodeURIComponent(`(title.ilike.*${q}*,summary.ilike.*${q}*)`)}` : ""}`;
+  const filter = `status=neq.draft&published_at=lte.${nowMinute()}${category ? `&category_id=eq.${category}` : ""}${q ? `&or=${encodeURIComponent(`(title.ilike.*${q}*,summary.ilike.*${q}*)`)}` : ""}`;
   let rows = await list<Project>(`projects?select=*,project_categories(name)&${filter}&order=${sort}&limit=10&offset=${(page - 1) * 9}`);
   if (!rows.length && !q && !category && page === 1) rows = showcase;
   const href = (p: number) => `/projects?${new URLSearchParams({ q, category: category ?? "", sort: sp.sort ?? "", page: String(p) })}`;

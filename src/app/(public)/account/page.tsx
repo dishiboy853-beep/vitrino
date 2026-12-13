@@ -15,9 +15,11 @@ type Fav = { id: string; slug: string; title: string; cover: string | null };
 
 const tier = (done: number) => (done >= 3 ? ["VIP hamkor", "💎"] : done >= 1 ? ["Doimiy mijoz", "⭐"] : ["Yangi mijoz", "✨"]);
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ auth?: string; why?: string }> }) {
+  const sp = await searchParams;
   const c = await getCustomer();
-  if (!c) return <section className="section two"><div className="stack"><h1 className="h1">Shaxsiy <span className="grad">kabinet</span></h1><p className="muted">Buyurtmalar, suhbat, saqlangan loyihalar va videolar — hammasi bir joyda.</p></div><CustomerLogin next="/account" /></section>;
+  if (!c) return <section className="section two"><div className="stack"><h1 className="h1">Shaxsiy <span className="grad">kabinet</span></h1><p className="muted">Buyurtmalar, suhbat, saqlangan loyihalar va videolar — hammasi bir joyda.</p></div><CustomerLogin next="/account" error={sp.auth === "error"} why={sp.why} /></section>;
+  if (c.unavailable) return <section className="section"><div className="card stack" role="alert"><h1 className="h2">Tizim hali sozlanmagan</h1><p className="muted">Hisobingiz tasdiqlandi, lekin baza jadvallari to‘liq emas (SQL ishga tushirilmagan). Sayt egasi: admin panel → Tizim tekshiruvi.</p><form action={customerLogout}><button className="btn">Chiqish</button></form></div></section>;
   if (c.blocked) return <section className="section"><div className="card stack" role="alert"><h1 className="h2">Hisobingiz bloklangan</h1><form action={customerLogout}><button className="btn">Chiqish</button></form></div></section>;
 
   const [orders, favs] = await Promise.all([

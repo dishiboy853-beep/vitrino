@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { notFound } from "next/navigation";
 import { statusText } from "@/config/status";
 import { replyToOrder } from "@/features/admin/extra-actions";
 import { LiveRefresh } from "@/components/layout/live-refresh";
+import { ReplyBox } from "@/components/admin/reply-box";
 import { requireAdmin } from "@/lib/auth";
 import { list } from "@/lib/supabase";
 
@@ -32,10 +34,7 @@ export default async function OrderChat({ params }: { params: Promise<{ id: stri
         <h2 className="h3">Suhbat</h2>
         {msgs.length === 0 && <p className="empty">Hali xabar yo‘q.</p>}
         <div className="chat">{msgs.map((m) => <div key={m.id} className={m.sender === "admin" ? "bubble me" : "bubble"}><span>{m.body}</span><small>{m.sender === "admin" ? "Siz" : "Mijoz"} · {m.created_at.slice(0, 16).replace("T", " ")}</small></div>)}</div>
-        <form action={replyToOrder.bind(null, id)} className="row" style={{ flexWrap: "nowrap" }}>
-          <input className="input" name="body" required maxLength={2000} placeholder="Javob yozing..." aria-label="Javob" />
-          <button className="btn primary">Yuborish</button>
-        </form>
+        <ReplyBox action={replyToOrder.bind(null, id)} />
       </div>
       <div className="card stack"><h2 className="h3">Holatlar tarixi</h2>{events.map((e) => <p key={e.id} className="small">{e.created_at.slice(0, 16).replace("T", " ")} — {statusText[e.status] ?? e.status}</p>)}</div>
     </div>

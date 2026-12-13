@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   const provider = req.nextUrl.searchParams.get("provider");
   const allowed = provider === "google" || (provider === "apple" && process.env.NEXT_PUBLIC_APPLE_LOGIN === "1");
   const origin = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || req.nextUrl.origin;
-  if (!allowed || !isConfigured()) return NextResponse.redirect(`${origin}/order?auth=error`);
+  if (!allowed || !isConfigured()) return NextResponse.redirect(`${origin}/account?auth=error&why=sozlanmagan`);
 
   const verifier = newVerifier();
   const url = new URL(`${SUPABASE_URL}/auth/v1/authorize`);

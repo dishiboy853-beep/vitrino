@@ -314,3 +314,70 @@ form.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}form.inline i
 .saved .thumb img{width:100%;height:100%;object-fit:cover}
 @media (max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}.hero-actions{margin-left:0;width:100%}.hero-me{padding:20px}.avatar-xl{width:68px;height:68px}}
 @media (prefers-reduced-motion:reduce){.hero-me::after,.steps li.now i{animation:none}}
+
+/* ===== v7: tezlik (yengil effektlar) ===== */
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;margin-right:8px;animation:spin .7s linear infinite;vertical-align:-2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn.busy{opacity:.85;cursor:progress}
+/* Og'ir blur (backdrop-filter) kartalarda olib tashlandi: scroll va bosish tezlashadi */
+.card,.work,.tile-service{backdrop-filter:none;-webkit-backdrop-filter:none}
+.aurora i{filter:none;will-change:auto;animation:none;opacity:.5}
+.aurora i:nth-child(1){background:radial-gradient(closest-side,rgb(22 104 255/.55),transparent)}
+.aurora i:nth-child(2){background:radial-gradient(closest-side,rgb(117 92 255/.4),transparent)}
+.aurora i:nth-child(3){background:radial-gradient(closest-side,rgb(40 215 255/.28),transparent)}
+:root:not([data-theme="dark"]) .aurora i{opacity:.3}
+.hero .orb{filter:drop-shadow(0 24px 40px rgb(22 120 255/.45))}
+.skeleton-page{padding-block:32px;display:flex;flex-direction:column;gap:16px}
+.sk{border-radius:16px;background:linear-gradient(100deg,rgb(120 160 255/.08) 30%,rgb(120 160 255/.18) 50%,rgb(120 160 255/.08) 70%);background-size:300% 100%;animation:shimmer 1.2s linear infinite}
+.sk-title{height:44px;width:min(420px,70%)}.sk-line{height:16px;width:min(620px,90%)}.sk-line.short{width:min(360px,60%)}
+.sk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.sk-card{height:150px}
+@keyframes shimmer{to{background-position:-300% 0}}
+a,button,.btn{touch-action:manipulation}
+
+/* ===== v7: VIP premium dizayn ===== */
+.h1,.h2,.h3,.brand,.kpi b,.band b,.giant,.eyebrow,.hero-me .h1{font-family:var(--font-display),var(--font-manrope),system-ui,sans-serif}
+.h1{font-weight:800;letter-spacing:-.035em}.h2{font-weight:700;letter-spacing:-.03em}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:.74rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan)}
+.eyebrow::before{content:"";width:28px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--primary),var(--cyan))}
+/* Donador (grain) va nozik tarmoq */
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+/* Suzuvchi shisha navbar */
+.nav{top:10px;background:none;border:0;box-shadow:none;backdrop-filter:none;margin-top:10px}
+.nav .bar{height:64px;padding-inline:18px 12px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 10px 40px rgb(0 0 0/.3),inset 0 1px 0 rgb(255 255 255/.06)}
+@media(max-width:1000px){.nav .bar{height:58px}.menu.open{inset:70px 0 auto;border-radius:24px;margin-inline:16px;border:1px solid var(--line)}}
+.announce{display:block;text-align:center;padding:9px 16px;font-size:.84rem;font-weight:700;color:#fff;background:linear-gradient(90deg,#1648d8,#12b5ff,#755cff);background-size:200% 100%;animation:grad 8s linear infinite}
+.announce.warn{background:linear-gradient(90deg,#b45309,#f59e0b)}
+@keyframes grad{to{background-position:-200% 0}}
+.maint{min-height:100dvh;display:grid;place-content:center;gap:18px;text-align:center;padding:24px;justify-items:center}
+/* Hero: katta sarlavha va suzuvchi shisha chiplar */
+.hero{min-height:min(720px,calc(100dvh - 90px))}
+.hero .h1{font-size:clamp(2.3rem,5.4vw,4.8rem);line-height:1.04}
+.hero-art{position:relative}
+.float-chip{position:absolute;display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;font-weight:800;font-size:.85rem;border:1px solid rgb(120 190 255/.4);background:rgb(10 24 60/.55);backdrop-filter:blur(10px);box-shadow:0 10px 30px rgb(22 120 255/.35);color:#cfe8ff;animation:bob 5s ease-in-out infinite}
+.float-chip.c1{top:6%;left:2%}.float-chip.c2{top:20%;right:0;animation-delay:-1.2s}.float-chip.c3{bottom:26%;left:-2%;animation-delay:-2.4s}.float-chip.c4{bottom:12%;right:6%;animation-delay:-3.4s}
+@media(max-width:900px){.float-chip{display:none}}
+/* Bento xizmatlar */
+.services-row{grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(150px,auto)}
+.services-row>.stack{grid-column:1/-1;flex-direction:row;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:0 0 8px}
+.tile-service{align-items:flex-start;text-align:left;padding:22px;gap:10px;min-height:170px;font-size:.95rem;border-radius:24px}
+.tile-service:first-of-type{grid-column:span 2;grid-row:span 1;background:linear-gradient(135deg,rgb(22 104 255/.35),rgb(117 92 255/.25)),var(--card)}
+.tile-service b{font-family:var(--font-display),sans-serif;font-size:1.15rem}
+@media(max-width:900px){.services-row{grid-template-columns:repeat(2,1fr)}.tile-service:first-of-type{grid-column:span 2}}
+/* Statistika, marquee, CTA */
+.band b{font-size:clamp(1.6rem,3vw,2.4rem);background:linear-gradient(135deg,#fff,#7fc2ff 60%,#28d7ff);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.1}
+.marquee span{font-family:var(--font-display),sans-serif;font-size:1.05rem;padding:14px 30px;border-radius:18px;background:transparent;color:transparent;-webkit-text-stroke:1px rgb(150 200 255/.55)}
+.marquee span:hover{color:#fff;-webkit-text-stroke:0;background:linear-gradient(135deg,#1668ff,#12b5ff)}
+.banner{position:relative;overflow:hidden;border-radius:32px;border:1px solid rgb(43 125 255/.5);background:radial-gradient(520px 260px at 0% 0%,rgb(22 104 255/.6),transparent 70%),radial-gradient(520px 260px at 100% 100%,rgb(117 92 255/.55),transparent 70%),var(--card);box-shadow:0 30px 90px rgb(22 120 255/.3)}
+.banner::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,rgb(255 255 255/.08) 50%,transparent 60%);transform:translateX(-120%);animation:sheen 7s 1s infinite;pointer-events:none}
+/* Kartalar: yorqin aylanuvchi chegara */
+.work,.tile-service,.saved{isolation:isolate}
+.work:hover,.tile-service:hover{box-shadow:0 24px 70px rgb(22 120 255/.38)}
+/* Footer: ulkan yozuv */
+.footer{position:relative;overflow:hidden}
+.giant{position:absolute;left:50%;bottom:-.18em;transform:translateX(-50%);font-size:clamp(5rem,20vw,17rem);font-weight:800;letter-spacing:-.04em;line-height:1;color:transparent;-webkit-text-stroke:1px rgb(120 170 255/.16);pointer-events:none;user-select:none;white-space:nowrap}
+.footer>.wrap{position:relative}
+/* Tugmalar: gradient va yorug'lik */
+.btn.primary{background:linear-gradient(135deg,#1648d8,#1668ff 45%,#12b5ff);box-shadow:0 10px 34px rgb(22 120 255/.5),inset 0 1px 0 rgb(255 255 255/.3)}
+.btn{font-weight:700}
+.bulkbar{padding:12px 16px}
+.attention{gap:14px}

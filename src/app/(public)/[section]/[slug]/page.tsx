@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { nowMinute } from "@/lib/time";
 import { list } from "@/lib/supabase";
 import { sections, type Post } from "../sections";
 
 type Props = { params: Promise<{ section: string; slug: string }> };
 const get = cache(async (section: string, slug: string) => Object.hasOwn(sections, section)
-  ? (await list<Post>(`${sections[section].table}?select=*&slug=eq.${encodeURIComponent(slug)}&status=neq.draft&published_at=lte.${new Date().toISOString()}`))[0]
+  ? (await list<Post>(`${sections[section].table}?select=*&slug=eq.${encodeURIComponent(slug)}&status=neq.draft&published_at=lte.${nowMinute()}`))[0]
   : undefined);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

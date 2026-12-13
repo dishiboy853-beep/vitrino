@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { sb } from "@/lib/supabase";
 import { notifyWatchers } from "@/lib/telegram";
@@ -70,4 +71,48 @@ export async function adminSearch(q: string): Promise<Hit[]> {
     ...orders.map((r) => ({ href: `/admin/orders/${r.id}`, title: `${r.order_number} · ${r.name}`, sub: r.status })),
     ...clients.map((r) => ({ href: `/admin/clients/${r.id}`, title: r.name, sub: r.phone })),
   ];
+}
+
+// ---- Sayt rejimi: texnik ishlar va e'lon bannerii ----
+export async function saveFlags(form: FormData) {
+  const { token } = await requireAdmin();
+  const url = String(form.get("announcement_url") ?? "").trim().slice(0, 300);
+  const value = {
+    maintenance: form.get("maintenance") === "on",
+    announcement: String(form.get("announcement") ?? "").trim().slice(0, 200),
+    announcement_url: /^(https:\/\/|\/)/.test(url) && !url.startsWith("//") ? url : "",
+  };
+  const res = await sb("/rest/v1/site_settings?on_conflict=key,scope", { token, method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: "flags", scope: "published", value }) });
+  if (!res.ok) throw new Error("Saqlanmadi");
+  revalidatePath("/", "layout");
+  redirect("/admin/site-mode?saved=1");
+}
+
+// ---- Vazifalar: tez qo'shish va bajarildi belgisi ----
+export async function quickTask(form: FormData) {
+  const { token } = await requireAdmin();
+  const title = String(form.get("title") ?? "").trim().slice(0, 200);
+  const due = String(form.get("due") ?? "");
+  if (!title) return;
+  const row = { title, due_at: /^\d{4}-\d{2}-\d{2}$/.test(due) ? new Date(`${due}T18:00:00+05:00`).toISOString() : null };
+  const res = await sb("/rest/v1/tasks", { token, method: "POST", body: JSON.stringify(row) });
+  if (!res.ok) throw new Error("Vazifa saqlanmadi");
+  revalidatePath("/admin");
+}
+
+export async function toggleTask(id: string, done: boolean) {
+  const { token } = await requireAdmin();
+  if (!UUID.test(id)) return;
+  await sb(`/rest/v1/tasks?id=eq.${id}`, { token, method: "PATCH", body: JSON.stringify({ status: done ? "done" : "todo" }) });
+  revalidatePath("/admin");
+}
+
+// ---- Buyurtmalar: bir nechtasining holatini birdan o'zgartirish ----
+export async function bulkSetStatus(form: FormData) {
+  await requireAdmin();
+  const status = String(form.get("status") ?? "");
+  const ids = form.getAll("ids").map(String).filter((x) => UUID.test(x)).slice(0, 50);
+  if (!ids.length || !status) return;
+  const { changeOrderStatus } = await import("./actions");
+  for (const id of ids) await changeOrderStatus(id, status);
 }

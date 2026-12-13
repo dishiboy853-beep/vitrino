@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { nowMinute } from "@/lib/time";
 import { list } from "@/lib/supabase";
 import { sections, type Post } from "./sections";
 
 export default async function SectionPage({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;
   if (!Object.hasOwn(sections, section)) notFound();
-  const posts = await list<Post>(`${sections[section].table}?select=*&status=neq.draft&published_at=lte.${new Date().toISOString()}&order=published_at.desc&limit=60`);
+  const posts = await list<Post>(`${sections[section].table}?select=*&status=neq.draft&published_at=lte.${nowMinute()}&order=published_at.desc&limit=60`);
   return (
     <section className="section stack">
       <h1 className="h1">{sections[section].title}</h1>

@@ -10,6 +10,14 @@ import { getBots, send, tg } from "@/lib/telegram";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const done = (kind: "ok" | "err", msg: string): never => { revalidatePath("/admin/bots"); redirect(`/admin/bots?${kind}=${encodeURIComponent(msg)}`); };
 const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "");
+// Baza xatosini tushunarli qiladi (ko'pincha SQL ishga tushirilmagan bo'ladi).
+async function dbReason(res: Response) {
+  const j = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
+  if (res.status === 404 || j.code === "PGRST205" || j.code === "42P01") return "Baza jadvali topilmadi: 0006_features.sql ni Supabase SQL Editor'da ishga tushiring.";
+  if (res.status === 401 || res.status === 403) return "Server kaliti ishlamadi: Vercel'da SUPABASE_SERVICE_ROLE_KEY ni tekshiring.";
+  if (j.code === "23505") return "Bu bot allaqachon qo‘shilgan.";
+  return `Baza xatosi (kod ${res.status}${j.code ? `/${j.code}` : ""}).`;
+}
 const bot = async (id: string) => (UUID.test(id) ? (await getBots(false)).find((b) => b.id === id) : undefined);
 
 export async function addBot(form: FormData) {
@@ -19,13 +27,14 @@ export async function addBot(form: FormData) {
   if (!BOT_TOKEN.test(token)) return done("err", "Token noto‘g‘ri ko‘rinishda. @BotFather bergan to‘liq tokenni kiriting.");
   if (chat && !/^-?\d{1,15}$/.test(chat)) return done("err", "Chat ID faqat raqam bo‘lsin.");
   const me = await tg(token, "getMe");
-  if (!me.ok) return done("err", "Telegram tokenni qabul qilmadi. Tokenni tekshiring.");
+  if (!me.ok) return done("err", me.description === "Telegram bilan aloqa yo‘q" ? "Server Telegram bilan bog‘lana olmadi. Birozdan keyin urinib ko‘ring." : "Telegram tokenni qabul qilmadi (noto‘g‘ri yoki eskirgan). @BotFather dan tekshiring.");
   const username = String(me.result?.username ?? "");
   const name = String(form.get("name") ?? "").trim().slice(0, 60) || username || "Bot";
   const secret = randomBytes(24).toString("hex");
   const res = await sb("/rest/v1/telegram_bots", { service: true, method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ name, username, token, webhook_secret: secret, admin_chat_id: chat ? Number(chat) : null }) });
-  if (!res.ok) return done("err", "Bot saqlanmadi (bu bot allaqachon qo‘shilgan bo‘lishi mumkin).");
-  const [row] = (await res.json()) as { id: string }[];
+  if (!res.ok) return done("err", await dbReason(res));
+  const [row] = (await res.json().catch(() => [])) as { id: string }[];
+  if (!row) return done("err", "Bot saqlandi, lekin ID olinmadi. Sahifani yangilang.");
   if (!siteUrl().startsWith("https://")) return done("ok", `@${username} saqlandi. Webhook faqat https saytda ulanadi (NEXT_PUBLIC_SITE_URL).`);
   const hook = await tg(token, "setWebhook", { url: `${siteUrl()}/api/telegram/${row.id}`, secret_token: secret, allowed_updates: ["message"], drop_pending_updates: true });
   return done(hook.ok ? "ok" : "err", hook.ok ? `@${username} qo‘shildi va ulandi ✅` : `@${username} saqlandi, lekin webhook ulanmadi. "Qayta ulash" tugmasini bosing.`);

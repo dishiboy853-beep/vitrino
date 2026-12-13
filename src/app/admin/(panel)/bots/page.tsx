@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/ui/submit-button";
 import { addBot, broadcast, deleteBot, reconnectBot, setAdminChat, testBot, toggleBot } from "@/features/bots/actions";
 import { requireAdmin } from "@/lib/auth";
 import { count } from "@/lib/supabase";
@@ -27,17 +28,17 @@ export default async function BotsPage({ searchParams }: { searchParams: Promise
           <p className="small muted">Obunachilar: {subs.get(b.id) ?? 0} · Webhook: {hooks.get(b.id)?.url ? "ulangan ✅" : "ulanmagan ⚠️"}{hooks.get(b.id)?.last_error_message ? ` · Oxirgi xato: ${hooks.get(b.id)!.last_error_message}` : ""}</p>
           <form action={setAdminChat.bind(null, b.id)} className="row">
             <input className="input" style={{ maxWidth: 240 }} name="admin_chat_id" defaultValue={b.admin_chat_id ?? ""} placeholder="Admin Chat ID (botga /id yozing)" inputMode="numeric" />
-            <button className="btn sm">Saqlash</button>
+            <SubmitButton className="btn sm">Saqlash</SubmitButton>
           </form>
           <div className="row">
-            <form action={testBot.bind(null, b.id)}><button className="btn sm">Test xabar</button></form>
-            <form action={reconnectBot.bind(null, b.id)}><button className="btn sm">Qayta ulash</button></form>
-            <form action={toggleBot.bind(null, b.id)}><button className="btn sm">{b.is_active ? "To‘xtatish" : "Yoqish"}</button></form>
-            <form action={deleteBot.bind(null, b.id)}><button className="btn sm danger">O‘chirish</button></form>
+            <form action={testBot.bind(null, b.id)}><SubmitButton className="btn sm">Test xabar</SubmitButton></form>
+            <form action={reconnectBot.bind(null, b.id)}><SubmitButton className="btn sm">Qayta ulash</SubmitButton></form>
+            <form action={toggleBot.bind(null, b.id)}><SubmitButton className="btn sm">{b.is_active ? "To‘xtatish" : "Yoqish"}</SubmitButton></form>
+            <form action={deleteBot.bind(null, b.id)}><SubmitButton className="btn sm danger">O‘chirish</SubmitButton></form>
           </div>
           <form action={broadcast.bind(null, b.id)} className="stack">
             <label className="field">Obunachilarga ommaviy xabar<textarea name="text" maxLength={3500} placeholder="E’lon matni..." /></label>
-            <button className="btn sm primary" style={{ alignSelf: "start" }}>Yuborish</button>
+            <SubmitButton className="btn sm primary" style={{ alignSelf: "start" }}>Yuborish</SubmitButton>
           </form>
         </article>
       ))}
@@ -49,7 +50,7 @@ export default async function BotsPage({ searchParams }: { searchParams: Promise
         <label className="field">Bot tokeni (@BotFather dan)<input name="token" type="password" required autoComplete="off" placeholder="123456789:AA..." /></label>
         <label className="field">Admin Chat ID (ixtiyoriy, keyin ham kiritsa bo‘ladi)<input name="admin_chat_id" inputMode="numeric" /></label>
         <p className="small muted">Token bazada faqat serverga ochiq saqlanadi va bu sahifada qayta ko‘rsatilmaydi.</p>
-        <button className="btn primary" style={{ alignSelf: "start" }}>Qo‘shish va ulash</button>
+        <SubmitButton className="btn primary" style={{ alignSelf: "start" }}>Qo‘shish va ulash</SubmitButton>
       </form>
     </div>
   );

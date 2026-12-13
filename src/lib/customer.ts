@@ -8,7 +8,7 @@ export const C_REFRESH = "vc_refresh";
 export const SOCIAL = ["google", "apple"] as const;
 export const appleEnabled = () => process.env.NEXT_PUBLIC_APPLE_LOGIN === "1";
 
-export type Customer = { id: string; email: string | null; name: string; avatar: string | null; provider: string; blocked: boolean };
+export type Customer = { id: string; email: string | null; name: string; avatar: string | null; provider: string; blocked: boolean; unavailable: boolean };
 
 // Mijoz faqat Google/Apple orqali kirgan bo'lsa tan olinadi. Bloklanganlik har safar bazadan tekshiriladi.
 // Tekshiruv ishlamasa, xavfsizlik uchun bloklangan deb hisoblanadi.
@@ -23,9 +23,11 @@ export const getCustomer = cache(async (): Promise<Customer | null> => {
     const provider = u.app_metadata?.provider ?? "";
     if (!(SOCIAL as readonly string[]).includes(provider)) return null;
     const b = await sb(`/rest/v1/blocked_users?select=user_id&user_id=eq.${u.id}`, { service: true });
-    const blocked = !b.ok || ((await b.json()) as unknown[]).length > 0;
+    // Jadval yo'q (SQL ishga tushirilmagan) bo'lsa: xavfsizlik uchun yopiq, lekin "bloklangan" deb aytilmaydi.
+    const unavailable = !b.ok;
+    const blocked = unavailable || ((await b.json()) as unknown[]).length > 0;
     const pic = u.user_metadata?.avatar_url ?? u.user_metadata?.picture ?? "";
-    return { id: u.id, email: u.email ?? null, name: u.user_metadata?.full_name ?? u.user_metadata?.name ?? "", avatar: /^https:\/\//.test(pic) ? pic : null, provider, blocked };
+    return { id: u.id, email: u.email ?? null, name: u.user_metadata?.full_name ?? u.user_metadata?.name ?? "", avatar: /^https:\/\//.test(pic) ? pic : null, provider, blocked, unavailable };
   } catch {
     return null;
   }

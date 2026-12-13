@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { markNotificationsRead } from "@/features/admin/extra-actions";
 import { LiveRefresh } from "@/components/layout/live-refresh";
 import { requireAdmin } from "@/lib/auth";
@@ -14,7 +15,7 @@ export default async function NotificationsPage() {
   return (
     <div className="stack page">
       <LiveRefresh seconds={15} />
-      <div className="row between"><h1 className="h2">Bildirishnomalar</h1>{unread > 0 && <form action={markNotificationsRead}><button className="btn sm">Hammasini o‘qilgan qilish ({unread})</button></form>}</div>
+      <div className="row between"><h1 className="h2">Bildirishnomalar</h1>{unread > 0 && <form action={markNotificationsRead}><SubmitButton className="btn sm">Hammasini o‘qilgan qilish ({unread})</SubmitButton></form>}</div>
       {items.length === 0 ? <p className="empty">Yangi bildirishnoma yo‘q.</p> : (
         <div className="stack">{items.map((n) => (
           <div key={n.id} className={n.read_at ? "card notif" : "card notif unread"}>

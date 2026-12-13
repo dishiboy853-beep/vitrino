@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AreaChart, Spark } from "@/components/admin/chart";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { HeroLogo } from "@/components/ui/logo";
+import { Attention } from "@/components/admin/attention";
 import { LiveRefresh } from "@/components/layout/live-refresh";
 import { requireAdmin } from "@/lib/auth";
 import { count, list, sb } from "@/lib/supabase";
@@ -52,6 +53,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div className="welcome-art" aria-hidden="true"><HeroLogo /></div>
         <span className="chip" style={{ cursor: "default" }}>📅 Bugun: {today}</span>
       </div>
+      <Attention token={token} />
       <div className="grid four">
         {stats.map((x) => (
           <div key={x.label} className="card neon hover" style={{ "--c": x.color } as React.CSSProperties}>

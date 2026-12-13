@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { allow } from "@/lib/auth";
 import { statusText } from "@/config/status";
-import { sb } from "@/lib/supabase";
+import { count, sb } from "@/lib/supabase";
 import { getBots, send } from "@/lib/telegram";
 import { parseCommand } from "@/lib/tg-commands";
 
@@ -31,6 +31,18 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     case "start":
       await sb("/rest/v1/telegram_subscribers?on_conflict=bot_id,chat_id", { service: true, method: "POST", headers: { Prefer: "resolution=ignore-duplicates" }, body: JSON.stringify({ bot_id: bot.id, chat_id: chat, name: (msg.chat.first_name ?? "").slice(0, 60) }) });
       await reply(`Salom! VITRINO botiga xush kelibsiz.\n\n${HELP}`); break;
+    case "stats": {
+      if (chat !== bot.admin_chat_id) { await reply(HELP); break; }
+      const today = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tashkent" }) + "T00:00:00+05:00").toISOString();
+      const [td, nw, all, cl] = await Promise.all([count(`orders?select=id&created_at=gte.${today}`, { service: true }), count("orders?select=id&status=eq.NEW", { service: true }), count("orders?select=id", { service: true }), count("clients?select=id", { service: true })]);
+      await reply(`📊 VITRINO\nBugun: ${td} buyurtma\nYangi (javobsiz): ${nw}\nJami buyurtma: ${all}\nMijozlar: ${cl}`); break;
+    }
+    case "new": {
+      if (chat !== bot.admin_chat_id) { await reply(HELP); break; }
+      const r = await sb("/rest/v1/orders?select=order_number,name,phone&status=eq.NEW&order=created_at.desc&limit=5", { service: true });
+      const rows = r.ok ? ((await r.json()) as { order_number: string; name: string; phone: string }[]) : [];
+      await reply(rows.length ? `🆕 Yangi buyurtmalar:\n${rows.map((o) => `${o.order_number} — ${o.name}, ${o.phone}`).join("\n")}` : "Yangi buyurtma yo‘q ✅"); break;
+    }
     case "id": await reply(`Chat ID: ${chat}`); break;
     case "stop":
       await sb(`/rest/v1/telegram_subscribers?bot_id=eq.${bot.id}&chat_id=eq.${chat}`, { service: true, method: "DELETE" });

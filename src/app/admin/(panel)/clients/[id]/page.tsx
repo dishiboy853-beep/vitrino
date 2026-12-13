@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { notFound } from "next/navigation";
 import { statusText } from "@/config/status";
 import { addClientNote, deleteClientNote, saveClientMeta } from "@/features/admin/extra-actions";
@@ -27,7 +28,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <label className="field">Teglar (vergul bilan)<input name="tags" defaultValue={client.tags.join(", ")} placeholder="VIP, bot, qayta mijoz" /></label>
           <label className="field">Qayta bog‘lanish sanasi<input type="date" name="follow_up" defaultValue={client.follow_up_at?.slice(0, 10) ?? ""} /></label>
           <label className="check"><input type="checkbox" name="is_important" defaultChecked={client.is_important} /><span>Muhim mijoz ⭐</span></label>
-          <button className="btn sm primary" style={{ alignSelf: "start" }}>Saqlash</button>
+          <SubmitButton className="btn sm primary" style={{ alignSelf: "start" }}>Saqlash</SubmitButton>
         </form>
       </div>
       <div className="card stack"><h2 className="h3">Buyurtmalar</h2>
@@ -37,11 +38,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <form action={addClientNote.bind(null, id)} className="stack">
           <select className="input" name="kind" aria-label="Turi" style={{ maxWidth: 200 }}>{kinds.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
           <textarea className="input" name="body" required maxLength={5000} placeholder="Nima haqida gaplashdingiz?" aria-label="Matn" />
-          <button className="btn sm primary" style={{ alignSelf: "start" }}>Qo‘shish</button>
+          <SubmitButton className="btn sm primary" style={{ alignSelf: "start" }}>Qo‘shish</SubmitButton>
         </form>
         {notes.map((n) => (
           <div key={n.id} className="note"><span className="small muted">{kinds.find(([v]) => v === n.kind)?.[1]} · {n.created_at.slice(0, 16).replace("T", " ")}</span><p className="prose small">{n.body}</p>
-            <form action={deleteClientNote.bind(null, id, n.id)}><button className="btn sm danger">O‘chirish</button></form></div>
+            <form action={deleteClientNote.bind(null, id, n.id)}><SubmitButton className="btn sm danger">O‘chirish</SubmitButton></form></div>
         ))}
       </div>
     </div>

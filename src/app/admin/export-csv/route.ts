@@ -5,6 +5,7 @@ import { sb } from "@/lib/supabase";
 const sets: Record<string, { table: string; cols: string[] }> = {
   orders: { table: "orders", cols: ["order_number", "created_at", "status", "name", "phone", "email", "telegram", "budget", "deadline", "description"] },
   clients: { table: "clients", cols: ["name", "phone", "email", "telegram", "tags", "is_important", "created_at"] },
+  audit: { table: "audit_logs", cols: ["created_at", "action", "entity", "entity_id", "actor_id"] },
   finance: { table: "finance_records", cols: ["occurred_on", "kind", "amount", "currency", "note"] },
 };
 
