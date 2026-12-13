@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { markNotificationsRead } from "@/features/admin/extra-actions";
+import { LiveRefresh } from "@/components/layout/live-refresh";
 import { requireAdmin } from "@/lib/auth";
 import { list } from "@/lib/supabase";
 
@@ -12,6 +13,7 @@ export default async function NotificationsPage() {
   const unread = items.filter((n) => !n.read_at).length;
   return (
     <div className="stack page">
+      <LiveRefresh seconds={15} />
       <div className="row between"><h1 className="h2">Bildirishnomalar</h1>{unread > 0 && <form action={markNotificationsRead}><button className="btn sm">Hammasini o‘qilgan qilish ({unread})</button></form>}</div>
       {items.length === 0 ? <p className="empty">Yangi bildirishnoma yo‘q.</p> : (
         <div className="stack">{items.map((n) => (

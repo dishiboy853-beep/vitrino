@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { LiveRefresh } from "@/components/layout/live-refresh";
+import { Stepper } from "@/components/ui/stepper";
 import { ChatForm } from "@/components/forms/chat-form";
 import { statusText } from "@/config/status";
 import { getCustomer } from "@/lib/customer";
@@ -18,9 +20,11 @@ export default async function MyOrder({ params }: { params: Promise<{ id: string
   const msgs = await list<{ id: string; sender: string; body: string; created_at: string }>(`order_messages?select=id,sender,body,created_at&order_id=eq.${id}&order=created_at`, { service: true });
   return (
     <section className="section stack">
+      <LiveRefresh seconds={10} />
       <Link href="/account" className="link">← Hisobim</Link>
       <div className="card stack">
         <div className="row between"><h1 className="h2">{order.order_number}</h1><span className="badge">{statusText[order.status]}</span></div>
+        <Stepper status={order.status} />
         <p className="prose small muted">{order.description}</p>
       </div>
       <div className="card stack"><h2 className="h3">Suhbat</h2>

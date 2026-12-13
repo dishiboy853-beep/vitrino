@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { sb } from "./supabase";
 
@@ -7,7 +8,8 @@ export const ACCESS = "vt_access";
 export const REFRESH = "vt_refresh";
 export const cookieOptions = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
 
-export async function getAdmin() {
+// cache(): layout va sahifa ikkalasi so'raganda ham tekshiruv bir marta bajariladi.
+export const getAdmin = cache(async () => {
   const token = (await cookies()).get(ACCESS)?.value;
   if (!token) return null;
   const userRes = await sb("/auth/v1/user", { token });
@@ -17,7 +19,7 @@ export async function getAdmin() {
   if (!role.ok || (await role.json()) !== true) return null;
   const user = (await userRes.json()) as { id: string; email: string };
   return { ...user, token };
-}
+});
 
 export async function requireAdmin() {
   return (await getAdmin()) ?? redirect("/admin/login");

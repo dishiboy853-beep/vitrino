@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { setOrderStatus } from "@/features/admin/actions";
+import { LiveRefresh } from "@/components/layout/live-refresh";
 import { requireAdmin } from "@/lib/auth";
 import { list, sb } from "@/lib/supabase";
 
@@ -21,6 +22,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   }));
   return (
     <div className="stack page">
+      <LiveRefresh seconds={20} />
       <div className="row between"><h1 className="h2">Buyurtmalar</h1><span className="row"><Link className="btn sm" href="/admin/board">Doska</Link><a className="btn sm" href="/admin/export-csv?t=orders">⬇ CSV</a></span></div>
       <form className="row">
         <input className="input" style={{ maxWidth: 260 }} name="q" defaultValue={q} placeholder="Qidirish..." aria-label="Qidirish" />

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { statusText } from "@/config/status";
 import { replyToOrder } from "@/features/admin/extra-actions";
+import { LiveRefresh } from "@/components/layout/live-refresh";
 import { requireAdmin } from "@/lib/auth";
 import { list } from "@/lib/supabase";
 
@@ -19,6 +20,7 @@ export default async function OrderChat({ params }: { params: Promise<{ id: stri
   ]);
   return (
     <div className="stack page">
+      <LiveRefresh seconds={10} />
       <div className="row between"><h1 className="h2">{order.order_number}</h1><Link className="link" href="/admin/orders">← Buyurtmalar</Link></div>
       <div className="card stack">
         <p><b>{order.name}</b> · {order.phone}{order.email ? ` · ${order.email}` : ""} · <span className="badge">{statusText[order.status]}</span></p>

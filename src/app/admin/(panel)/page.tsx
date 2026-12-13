@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AreaChart, Spark } from "@/components/admin/chart";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { HeroLogo } from "@/components/ui/logo";
+import { LiveRefresh } from "@/components/layout/live-refresh";
 import { requireAdmin } from "@/lib/auth";
 import { count, list, sb } from "@/lib/supabase";
 
@@ -45,6 +46,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const today = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Tashkent", dateStyle: "short" }).format(new Date());
   return (
     <div className="stack page" style={{ gap: 18 }}>
+      <LiveRefresh seconds={30} />
       <div className="welcome">
         <div><h1 className="h2">👋 Xush kelibsiz!</h1><p className="muted">VITRINO boshqaruv markaziga xush kelibsiz. Bu yerda barcha loyiha va jarayonlarni boshqarasiz. Mijozlar: {clients}</p></div>
         <div className="welcome-art" aria-hidden="true"><HeroLogo /></div>
