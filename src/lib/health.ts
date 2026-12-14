@@ -8,6 +8,7 @@ const TABLES: [string, string][] = [
   ["rate_limits", "0001_schema.sql"], ["tasks", "0001_schema.sql"], ["finance_records", "0001_schema.sql"], ["client_notes", "0001_schema.sql"], ["audit_logs", "0001_schema.sql"],
   ["blocked_users", "0005_customers.sql"], ["favorites", "0006_features.sql"], ["order_messages", "0006_features.sql"],
   ["telegram_bots", "0006_features.sql"], ["telegram_subscribers", "0006_features.sql"], ["order_watchers", "0006_features.sql"],
+  ["factory_bots", "0008_bot_factory.sql"], ["factory_bot_events", "0008_bot_factory.sql"],
 ];
 
 export async function runHealth(): Promise<Check[]> {
@@ -35,5 +36,6 @@ export async function runHealth(): Promise<Check[]> {
     catch { return [t, file, false, 0] as const; }
   }));
   for (const [t, file, ok, status] of results) out.push({ name: `Jadval: ${t}`, ok, detail: ok ? "bor" : status === 401 || status === 403 ? "ruxsat yo‘q (service kaliti)" : "topilmadi", fix: ok ? undefined : `${file} ni Supabase SQL Editor'da ishga tushiring` });
+  env("OPENAI_API_KEY (BOT FACTORY AI)", Boolean(process.env.OPENAI_API_KEY), process.env.OPENAI_API_KEY ? "bor" : "yo‘q — botlar AI javob bera olmaydi", "Vercel → Environment Variables → OPENAI_API_KEY (server secret), so‘ng Redeploy");
   return out;
 }

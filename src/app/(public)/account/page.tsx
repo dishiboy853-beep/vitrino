@@ -53,6 +53,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <p className="muted small">{c.email} · {c.provider === "apple" ? "Apple" : "Google"} orqali kirgan</p>
         </div>
         <div className="row hero-actions">
+          <Link href="/bot-factory" className="btn">🤖 BOT FACTORY</Link>
           <Link href="/order" className="btn primary">+ Yangi buyurtma</Link>
           <form action={customerLogout}><button className="btn">Chiqish</button></form>
         </div>

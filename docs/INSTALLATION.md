@@ -82,3 +82,14 @@ Lokal PostgreSQL o'rnatilgan bo'lsa (`pg_config` ishlasa), vaqtinchalik bazada R
 ```bash
 npm run test:db
 ```
+
+
+## 8. BOT FACTORY (ixtiyoriy modul)
+
+1. `supabase/migrations/0008_bot_factory.sql` faylini Supabase → SQL Editor'da bir marta ishga tushiring.
+2. Vercel → Settings → Environment Variables bo‘limiga `OPENAI_API_KEY` qo‘shing (server secret, `NEXT_PUBLIC_` qo‘shmang). Ixtiyoriy `OPENAI_MODEL` qiymati standart holatda `gpt-4o-mini`.
+3. `NEXT_PUBLIC_SITE_URL` production HTTPS domeningiz bo‘lishi va Vercel'da Redeploy qilinishi kerak.
+4. Mijoz `/bot-factory` sahifasida Google/Apple bilan kiradi, @BotFather tokenini va bot vazifasini kiritadi. Har bir bot uchun 24 soatlik sinov avtomatik boshlanadi.
+5. Sinovdan keyin mijoz to‘lov tekshiruvi so‘rovini yuboradi. Admin `/admin/factory` sahifasida to‘lovni alohida tekshiradi va faqat shundan keyin botni faollashtiradi.
+
+**Muhim:** Telegram bot tokeni @BotFather'dan mijoz tomonidan olinadi. Token serverdagi `factory_bots` jadvalida service-role orqali saqlanadi; brauzerga qaytarilmaydi. AI javoblari `OPENAI_API_KEY` mavjud bo‘lgandagina ishlaydi.
