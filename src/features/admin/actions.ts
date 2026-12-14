@@ -38,7 +38,7 @@ export async function deleteResource(slug: string, id: string) {
 // Brauzer faylni to'g'ridan-to'g'ri Storage'ga yuklaydi. Hajm va turni bucket cheklaydi.
 export async function createUploadUrl(mime: string): Promise<{ upload: string; url: string } | null> {
   const { token } = await requireAdmin();
-  const ext: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif", "video/mp4": "mp4", "video/webm": "webm" };
+  const ext: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif", "video/mp4": "mp4", "video/webm": "webm", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/ogg": "ogg", "audio/wav": "wav" };
   if (!ext[mime]) return null;
   const path = `${new Date().getFullYear()}/${crypto.randomUUID()}.${ext[mime]}`;
   const res = await sb(`/storage/v1/object/upload/sign/media/${path}`, { token, method: "POST", body: "{}" });

@@ -24,3 +24,9 @@ Profil chiqmasa: `/account?auth=error&why=...` dagi kodni qarang (kod_yoq, cooki
 4. Botga `/id` yozing → chat ID chiqadi → "Admin chat ID" ga saqlang → **Test xabar**.
 5. Mijoz buyruqlari: `/start /status RAQAM KOD /watch RAQAM KOD /stop`; admin: `/stats /new`.
 Xato bo'lsa: Vercel redeploy qilinganini va 0006 SQL ishlaganini tekshiring.
+
+## 4. Sayt musiqasi (admin → Sayt musiqasi)
+1. Bir marta: `supabase/migrations/0007_music.sql` ni SQL Editor'da Run qiling.
+2. Admin → **Sayt musiqasi** → MP3/M4A yuklang (yoki https havola) → "Musiqani yoqish" → Saqlash.
+3. Sozlamalar: nom, ovoz, boshlanish rejimi (mijozning birinchi bosishida / faqat tugma), takrorlash, yumshoq kirish, pleyer joyi.
+Brauzer ovozli avtoplayni taqiqlaydi, shuning uchun musiqa birinchi bosishda boshlanadi. Mijoz o'chirsa, eslab qolinadi.

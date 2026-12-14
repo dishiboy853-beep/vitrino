@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { MediaGallery, type Media } from "@/components/media/media-gallery";
-import { OrderBanner, ProjectTile, type Project, type Service } from "@/components/sections/cards";
+import { ProjectTile, type Project, type Service } from "@/components/sections/cards";
 import { Testimonials, type Review } from "@/components/sections/testimonials";
 import { Icon, type IconName } from "@/components/ui/icons";
+import { Art } from "@/components/ui/art";
 import { HeroLogo } from "@/components/ui/logo";
 import { showcase } from "@/config/site";
 import { getHome } from "@/lib/settings";
@@ -23,9 +24,10 @@ const faq = [["Buyurtma berish uchun hisob kerakmi?", "Ha. Google hisobingiz bil
 
 export default async function HomePage() {
   const live = `status=neq.draft&published_at=lte.${nowMinute()}`;
-  const [home, published, mediaRaw, reviews, priced] = await Promise.all([
+  const [home, published, goldfit, mediaRaw, reviews, priced] = await Promise.all([
     getHome(),
-    list<Project>(`projects?select=*,project_categories(name)&${live}&order=is_featured.desc,published_at.desc&limit=3`, { revalidate: 30 }),
+    list<Project>(`projects?select=*,project_categories(name)&${live}&order=is_featured.desc,published_at.desc&limit=9`, { revalidate: 30 }),
+    list<Project & { description?: string; demo_url?: string | null }>(`projects?select=*,project_categories(name)&${live}&or=(slug.ilike.*goldfit*,title.ilike.*goldfit*)&limit=1`, { revalidate: 30 }),
     list<Media>(`media_items?select=*&${live}&order=published_at.desc&limit=4`, { revalidate: 30 }),
     list<Review>("reviews?select=*&is_published=eq.true&order=created_at.desc&limit=6", { revalidate: 60 }),
     list<Service>("services?select=*&is_visible=eq.true&price_from=not.is.null&order=price_from.asc&limit=3", { revalidate: 60 }),
@@ -78,7 +80,32 @@ export default async function HomePage() {
           <p className="muted small">Siz uchun yaratilgan eng zamonaviy loyihalar.</p>
           <Link href="/projects" className="btn primary" style={{ alignSelf: "start" }}>Barchasini ko‘rish <Icon name="arrow" size={16} /></Link>
         </div>
-        {projects.map((p) => <ProjectTile key={p.id} p={p} />)}
+        {projects.slice(0, 3).map((p) => <ProjectTile key={p.id} p={p} />)}
+      </section>
+
+      {published.length > 3 && (
+        <section className="section stack">
+          <div><span className="eyebrow">Portfolio</span><h2 className="h2">Batafsil <span className="grad">portfolio galereyasi</span></h2></div>
+          <div className="gallery-grid">{published.map((p, i) => <div key={p.id} className={i === 0 ? "gg big" : "gg"}><ProjectTile p={p} /></div>)}</div>
+        </section>
+      )}
+
+      {goldfit[0] && (
+        <section className="goldfit reveal card">
+          <div className="gf-art">{goldfit[0].cover_url ? <img src={goldfit[0].cover_url} alt={goldfit[0].title} loading="lazy" /> : <Art kind="Mobil ilova" label={goldfit[0].title} />}</div>
+          <div className="stack gf-body">
+            <span className="eyebrow">Case study</span>
+            <h2 className="h2">{goldfit[0].title}: <span className="grad">fitnes klubini raqamlashtirish</span></h2>
+            <p className="muted">{goldfit[0].summary}</p>
+            <ul className="ticks">{["Fitnes klub jarayonlarini avtomatlashtirish", "Mobil ilova", "Boshqaruv paneli (dashboard)", "A’zolarni boshqarish", "Fitnes biznesini raqamlashtirish"].map((t) => <li key={t}><Icon name="star" size={16} />{t}</li>)}</ul>
+            <div className="row"><Link href={`/projects/${goldfit[0].slug}`} className="btn primary">Loyiha tafsilotlari <Icon name="arrow" size={16} /></Link>{goldfit[0].technologies?.slice(0, 4).map((t) => <span key={t} className="chip">{t}</span>)}</div>
+          </div>
+        </section>
+      )}
+
+      <section className="section stack">
+        <div><span className="eyebrow">Nega VITRINO</span><h2 className="h2">Nega aynan <span className="grad">VITRINO</span>ni tanlashadi?</h2></div>
+        <div className="why">{([["shield", "Xavfsizlik birinchi o‘rinda", "Himoyalangan kirish, ma’lumotlar nazorati va ishonchli arxitektura."], ["bolt", "Tez va sifatli", "Yengil, tezkor ishlaydigan va barcha qurilmalarga mos mahsulotlar."], ["eye", "Shaffof jarayon", "Buyurtma raqami va maxfiy kod bilan holatni istalgan vaqtda kuzatasiz."], ["send", "Telegram xabarnoma", "Buyurtma holati o‘zgarsa, Telegramda darhol xabar olasiz."], ["users", "Doimiy qo‘llab-quvvatlash", "Topshirgandan keyin ham yoningizdamiz va rivojlantiramiz."]] as [IconName, string, string][]).map(([i, t, d]) => <div key={t} className="card stack reveal"><span className="grad-icon"><Icon name={i} size={30} /></span><h3 className="h3">{t}</h3><p className="muted small">{d}</p></div>)}</div>
       </section>
 
       <div className="stats-cta">
@@ -116,7 +143,10 @@ export default async function HomePage() {
       )}
 
       <section className="section stack"><h2 className="h2">Ko‘p so‘raladigan savollar</h2>{faq.map(([q, a]) => <details key={q} className="card"><summary>{q}</summary><p className="muted">{a}</p></details>)}</section>
-      <OrderBanner />
+      <section className="contact-sec card reveal">
+        <div className="stack"><span className="eyebrow">Aloqa</span><h2 className="h2">Loyihangizni <span className="grad">birga boshlaymiz</span></h2><p className="muted">Buyurtma qoldiring — biz bog‘lanib, talablarni aniqlaymiz. Holatni kabinetingiz yoki Telegram orqali kuzatasiz.</p></div>
+        <div className="row"><Link href="/order" className="btn primary">Buyurtma berish <Icon name="arrow" size={16} /></Link><Link href="/contact" className="btn">Bog‘lanish <Icon name="send" size={16} /></Link><Link href="/order/track" className="btn">Buyurtmani tekshirish</Link></div>
+      </section>
     </>
   );
 }

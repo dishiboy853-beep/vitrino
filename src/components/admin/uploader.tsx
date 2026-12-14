@@ -3,7 +3,7 @@ import { useState } from "react";
 import { createUploadUrl } from "@/features/admin/actions";
 
 // Faylni sudrab tashlash yoki tanlash; yuklanish foizi ko'rinadi.
-export function Uploader({ name, kind, initial }: { name: string; kind: "image" | "video" | "gallery"; initial: string }) {
+export function Uploader({ name, kind, initial }: { name: string; kind: "image" | "video" | "gallery" | "audio"; initial: string }) {
   const [value, setValue] = useState(initial);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -36,8 +36,8 @@ export function Uploader({ name, kind, initial }: { name: string; kind: "image" 
       <input type="hidden" name={name} value={value} />
       <label className={over ? "drop over" : "drop"} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); void upload(e.dataTransfer.files); }}>
-        Faylni shu yerga tashlang yoki bosib tanlang
-        <input type="file" hidden multiple={kind === "gallery"} accept={kind === "video" ? "video/mp4,video/webm" : "image/jpeg,image/png,image/webp,image/avif"} onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
+        {kind === "audio" ? "Qo‘shiqni (MP3/M4A) shu yerga tashlang" : "Faylni shu yerga tashlang yoki bosib tanlang"}
+        <input type="file" hidden multiple={kind === "gallery"} accept={kind === "audio" ? "audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/x-m4a" : kind === "video" ? "video/mp4,video/webm" : "image/jpeg,image/png,image/webp,image/avif"} onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
       </label>
       {progress !== null && <progress max={100} value={progress}>{progress}%</progress>}
       {error && <span className="error" role="alert">{error}</span>}
@@ -45,7 +45,7 @@ export function Uploader({ name, kind, initial }: { name: string; kind: "image" 
         <div className="thumbs">
           {urls.map((url) => (
             <span key={url} className="stack" style={{ gap: 4 }}>
-              {kind === "video" ? <video src={url} width={160} controls /> : <img src={url} alt="" />}
+              {kind === "audio" ? <audio src={url} controls preload="none" /> : kind === "video" ? <video src={url} width={160} controls /> : <img src={url} alt="" />}
               <button type="button" className="btn sm danger" onClick={() => setValue(urls.filter((u) => u !== url).join("\n"))}>Olib tashlash</button>
             </span>
           ))}

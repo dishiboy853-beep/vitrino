@@ -9,7 +9,7 @@ const links: [string, string, IconName][] = [
   ["/admin", "Boshqaruv", "home"], ["/admin/projects", "Loyihalar", "folder"], ["/admin/media", "Media markazi", "image"], ["/admin/services", "Xizmatlar", "grid"],
   ["/admin/orders", "Buyurtmalar", "cart"], ["/admin/board", "Doska", "grid"], ["/admin/bots", "Telegram botlar", "send"], ["/admin/tasks", "Vazifalar", "doc"], ["/admin/finance", "Moliya", "chart"], ["/admin/notifications", "Bildirishnomalar", "bell"], ["/admin/audit", "Audit jurnali", "shield"], ["/admin/site-mode", "Sayt rejimi", "gear"], ["/admin/health", "Tizim tekshiruvi", "bolt"], ["/admin/clients", "Mijozlar", "users"], ["/admin/users", "Foydalanuvchilar", "shield"], ["/admin/blog", "Blog", "doc"], ["/admin/news", "Yangiliklar", "doc"], ["/admin/guides", "Qo‘llanmalar", "doc"],
   ["/admin/reviews", "Sharhlar", "star"], ["/admin/socials", "Ijtimoiy tarmoqlar", "send"], ["/admin/design", "Sayt dizayni va SEO", "gear"], ["/admin/analytics", "Analitika", "chart"],
-  ["/admin/security", "Xavfsizlik", "shield"], ["/admin/backups", "Zaxira nusxalari", "save"],
+  ["/admin/music", "Sayt musiqasi", "play"], ["/admin/security", "Xavfsizlik", "shield"], ["/admin/backups", "Zaxira nusxalari", "save"],
 ];
 
 export function Sidebar({ newOrders }: { newOrders: number }) {

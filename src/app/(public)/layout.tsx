@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Header } from "@/components/layout/header";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { Motion } from "@/components/layout/motion";
+import { MusicPlayer } from "@/components/layout/music-player";
+import { getMusic } from "@/lib/music";
 import { Tracker } from "@/components/layout/tracker";
 import { Logo } from "@/components/ui/logo";
 import { getAdmin } from "@/lib/auth";
@@ -13,7 +15,7 @@ export const dynamic = "force-dynamic";
 const names: Record<string, string> = { telegram_channel: "Telegram kanal", telegram_bot: "Telegram bot", youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", github: "GitHub", linkedin: "LinkedIn", facebook: "Facebook", x: "X" };
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const [flags, socials] = await Promise.all([getFlags(), list<{ id: string; platform: string; url: string }>("social_links?select=id,platform,url&is_visible=eq.true&order=sort_order", { revalidate: 60 })]);
+  const [flags, music, socials] = await Promise.all([getFlags(), getMusic(), list<{ id: string; platform: string; url: string }>("social_links?select=id,platform,url&is_visible=eq.true&order=sort_order", { revalidate: 60 })]);
   const admin = flags.maintenance ? await getAdmin() : null;
   if (flags.maintenance && !admin) return (
     <main className="maint"><Logo /><h1 className="h1">Texnik ishlar <span className="grad">olib borilmoqda</span></h1><p className="muted">Sayt yangilanmoqda. Tez orada qaytamiz — rahmat sabringiz uchun!</p></main>
@@ -38,6 +40,7 @@ export default async function PublicLayout({ children }: { children: React.React
           <p className="small muted">© {new Date().getFullYear()} VITRINO — Digital Studio</p>
         </div>
       </footer>
+      {music.enabled && <MusicPlayer m={music} />}
       <MobileNav />
       <Tracker />
     </>

@@ -1,4 +1,5 @@
 "use server";
+import { cleanMusic } from "@/lib/music";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
@@ -86,6 +87,20 @@ export async function saveFlags(form: FormData) {
   if (!res.ok) throw new Error("Saqlanmadi");
   revalidatePath("/", "layout");
   redirect("/admin/site-mode?saved=1");
+}
+
+// ---- Sayt musiqasi ----
+export async function saveMusic(form: FormData) {
+  const { token } = await requireAdmin();
+  const value = cleanMusic({
+    enabled: form.get("enabled") === "on", url: String(form.get("link") ?? "").trim() || String(form.get("url") ?? "").trim(), title: String(form.get("title") ?? "").trim(),
+    volume: Number(form.get("volume")), loop: form.get("loop") === "on", fade: form.get("fade") === "on",
+    mode: form.get("mode") === "manual" ? "manual" : "auto", position: form.get("position") === "right" ? "right" : "left",
+  });
+  const res = await sb("/rest/v1/site_settings?on_conflict=key,scope", { token, method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: "music", scope: "published", value }) });
+  if (!res.ok) throw new Error("Saqlanmadi");
+  revalidatePath("/", "layout");
+  redirect("/admin/music?saved=1");
 }
 
 // ---- Vazifalar: tez qo'shish va bajarildi belgisi ----
