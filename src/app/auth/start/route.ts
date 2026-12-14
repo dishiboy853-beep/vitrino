@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   const next = req.nextUrl.searchParams.get("next") ?? "";
   const safeNext = /^\/[A-Za-z0-9\-_/?=&.%]*$/.test(next) && !next.startsWith("//") ? next : "/account";
   const res = NextResponse.redirect(url);
-  res.cookies.set("vc_next", safeNext, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/auth", maxAge: 600 });
-  res.cookies.set("vc_verifier", verifier, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/auth", maxAge: 600 });
+  res.cookies.set("vc_next", safeNext, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 });
+  res.cookies.set("vc_verifier", verifier, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 });
   return res;
 }

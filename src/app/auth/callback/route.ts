@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   const origin = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || req.nextUrl.origin;
   const fail = (why: string) => {
     const r = NextResponse.redirect(`${origin}/account?auth=error&why=${why}`);
-    r.cookies.delete({ name: "vc_verifier", path: "/auth" });
+    r.cookies.delete({ name: "vc_verifier", path: "/" });
     return r;
   };
   const code = req.nextUrl.searchParams.get("code");
@@ -27,10 +27,10 @@ export async function GET(req: NextRequest) {
   const next = req.cookies.get("vc_next")?.value ?? "";
   const target = /^\/[A-Za-z0-9\-_/?=&.%]*$/.test(next) && !next.startsWith("//") ? next : "/account";
   const out = NextResponse.redirect(`${origin}${target}`);
-  out.cookies.delete({ name: "vc_next", path: "/auth" });
+  out.cookies.delete({ name: "vc_next", path: "/" });
   const o = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
   out.cookies.set(C_ACCESS, s.access_token, { ...o, maxAge: s.expires_in - 30 });
   out.cookies.set(C_REFRESH, s.refresh_token, { ...o, maxAge: 60 * 60 * 24 * 30 });
-  out.cookies.delete({ name: "vc_verifier", path: "/auth" });
+  out.cookies.delete({ name: "vc_verifier", path: "/" });
   return out;
 }

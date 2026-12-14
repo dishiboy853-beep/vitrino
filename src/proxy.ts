@@ -4,6 +4,14 @@ import { NextResponse, type NextRequest } from "next/server";
 const PAIRS: [string, string, number][] = [["vt_access", "vt_refresh", 60 * 60 * 24 * 7], ["vc_access", "vc_refresh", 60 * 60 * 24 * 30]];
 
 export async function proxy(request: NextRequest) {
+  // Supabase "Redirect URLs" ro'yxati noto'g'ri bo'lsa, Google'dan keyin bosh sahifaga ?code=... bilan qaytadi.
+  // Shunda kirishni /auth/callback orqali yakunlaymiz.
+  const p = request.nextUrl;
+  if (p.pathname === "/" && p.searchParams.get("code") && request.cookies.get("vc_verifier")) {
+    const to = new URL("/auth/callback", request.url);
+    to.searchParams.set("code", p.searchParams.get("code")!);
+    return NextResponse.redirect(to);
+  }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return NextResponse.next();
