@@ -6,6 +6,12 @@ import { sb } from "./supabase";
 export const C_ACCESS = "vc_access";
 export const C_REFRESH = "vc_refresh";
 export const SOCIAL = ["google", "apple"] as const;
+// Foydalanuvchi Google/Apple identity'siga ega bo'lsa mijoz. Avval email bilan ochilgan hisob (masalan admin) keyin
+// Google bilan bog'lansa ham, app_metadata.provider "email" qoladi — shuning uchun providers ro'yxatiga qaraymiz.
+export function socialProvider(meta?: { provider?: string; providers?: string[] }): string | null {
+  const all = [meta?.provider, ...(meta?.providers ?? [])];
+  return (SOCIAL as readonly string[]).find((x) => all.includes(x)) ?? null;
+}
 export const appleEnabled = () => process.env.NEXT_PUBLIC_APPLE_LOGIN === "1";
 
 export type Customer = { id: string; email: string | null; name: string; avatar: string | null; provider: string; blocked: boolean; unavailable: boolean };
@@ -19,9 +25,9 @@ export const getCustomer = cache(async (): Promise<Customer | null> => {
   try {
     const res = await sb("/auth/v1/user", { token });
     if (!res.ok) return null;
-    const u = (await res.json()) as { id: string; email?: string; app_metadata?: { provider?: string }; user_metadata?: { full_name?: string; name?: string; avatar_url?: string; picture?: string } };
-    const provider = u.app_metadata?.provider ?? "";
-    if (!(SOCIAL as readonly string[]).includes(provider)) return null;
+    const u = (await res.json()) as { id: string; email?: string; app_metadata?: { provider?: string; providers?: string[] }; user_metadata?: { full_name?: string; name?: string; avatar_url?: string; picture?: string } };
+    const provider = socialProvider(u.app_metadata);
+    if (!provider) return null;
     const b = await sb(`/rest/v1/blocked_users?select=user_id&user_id=eq.${u.id}`, { service: true });
     // Jadval yo'q (SQL ishga tushirilmagan) bo'lsa: xavfsizlik uchun yopiq, lekin "bloklangan" deb aytilmaydi.
     const unavailable = !b.ok;

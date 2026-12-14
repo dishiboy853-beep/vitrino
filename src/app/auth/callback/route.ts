@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { C_ACCESS, C_REFRESH } from "@/lib/customer";
+import { C_ACCESS, C_REFRESH, socialProvider } from "@/lib/customer";
 import { sb } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +21,8 @@ export async function GET(req: NextRequest) {
   const res = await sb("/auth/v1/token?grant_type=pkce", { method: "POST", body: JSON.stringify({ auth_code: code, code_verifier: verifier }) }).catch(() => null);
   if (!res) return fail("supabase_aloqa");
   if (!res.ok) return fail(`token_${res.status}`);
-  const s = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number; user?: { app_metadata?: { provider?: string } } };
-  if (!["google", "apple"].includes(s.user?.app_metadata?.provider ?? "")) return fail("provider");
+  const s = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number; user?: { app_metadata?: { provider?: string; providers?: string[] } } };
+  if (!socialProvider(s.user?.app_metadata)) return fail("provider");
 
   const next = req.cookies.get("vc_next")?.value ?? "";
   const target = /^\/[A-Za-z0-9\-_/?=&.%]*$/.test(next) && !next.startsWith("//") ? next : "/account";

@@ -49,7 +49,7 @@ export default async function HomePage() {
         </div>
         <div className="hero-art">
           <HeroLogo />
-          <i className="crystal k1" /><i className="crystal k2" /><i className="crystal k3" />
+          {[1, 2, 3].map((n) => <span key={n} className={`cry c${n}`} aria-hidden="true"><img src={`/fx/crystal${n}.webp`} alt="" width={n === 2 ? 275 : n === 1 ? 360 : 346} height={n === 2 ? 360 : n === 1 ? 300 : 360} decoding="async" /></span>)}
           <span className="float-chip c1"><Icon name="globe" size={16} />Veb</span><span className="float-chip c2"><Icon name="phone" size={16} />Mobil</span><span className="float-chip c3"><Icon name="send" size={16} />Bot</span><span className="float-chip c4"><Icon name="ai" size={16} />AI</span>
           <p className="signature" aria-hidden="true">VITRINO — kelajak siz bilan!</p>
         </div>
