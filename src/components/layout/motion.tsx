@@ -10,7 +10,7 @@ export function Motion() {
     root.classList.add("js");
     const off: (() => void)[] = [];
 
-    const targets = document.querySelectorAll<HTMLElement>(".card,.work,.head,.band,.banner,.tile-service,.marquee");
+    const targets = document.querySelectorAll<HTMLElement>(".card,.work,.head,.band,.glass-row,.tile-project,.banner,.tile-service,.marquee");
     targets.forEach((el, i) => el.style.setProperty("--d", `${(i % 4) * 90}ms`));
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }

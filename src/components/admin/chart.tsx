@@ -30,10 +30,10 @@ export function AreaChart({ data }: { data: { day: string; views: number }[] }) 
     <figure>
       <figcaption className="muted small">Jami: {total} · eng ko‘p: {max} / kun</figcaption>
       <svg viewBox="0 0 800 210" style={{ width: "100%", height: "auto" }} role="img" aria-label={`Tashriflar grafigi, jami ${total}`}>
-        <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#168bff" stopOpacity=".55" /><stop offset="1" stopColor="#168bff" stopOpacity="0" /></linearGradient></defs>
+        <defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8a5cff" stopOpacity=".55" /><stop offset="1" stopColor="#8a5cff" stopOpacity="0" /></linearGradient></defs>
         {[25, 83, 141, 200].map((g) => <line key={g} x1="0" x2="800" y1={g} y2={g} stroke="currentColor" opacity=".1" />)}
         <path d={`${line} L${points[points.length - 1].x} 200 L${points[0].x} 200 Z`} fill="url(#area)" />
-        <path d={line} fill="none" stroke="#28b4ff" strokeWidth="3.500" style={{ filter: "drop-shadow(0 0 8px #28b4ff)" }} />
+        <path d={line} fill="none" stroke="#b08cff" strokeWidth="3.500" style={{ filter: "drop-shadow(0 0 8px #b08cff)" }} />
         {data.length <= 31 && data.map((d, i) => <circle key={d.day} cx={points[i].x} cy={points[i].y} r="4.5" fill="#fff"><title>{`${short(d.day)}: ${d.views}`}</title></circle>)}
       </svg>
       <div className="row between small muted">{labels.map((l, i) => <span key={i}>{l}</span>)}</div>

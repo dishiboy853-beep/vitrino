@@ -1,6 +1,6 @@
 // Standart matnlar va maketdagi namunalar. Admin panel → "Sayt dizayni" orqali o'zgartiriladi.
 export const homeDefaults = {
-  subtitle: "Mobil ilovalar, veb-saytlar, Telegram botlar va AI yechimlar — biznesingiz uchun puxta texnologik yechimlar.",
+  subtitle: "Mobil ilovalar, zamonaviy saytlar va aqlli botlar — g‘oyalaringizni yangi imkoniyatlarga aylantiramiz.",
   // DIQQAT: bu raqamlar maketdan olingan. Saytni ochishdan oldin haqiqiylariga almashtiring.
   stat1: "100+", stat1Label: "Muvaffaqiyatli loyihalar",
   stat2: "50+", stat2Label: "Mamnun mijozlar",

@@ -6,7 +6,7 @@ import { Icon } from "../ui/icons";
 import { Logo } from "../ui/logo";
 import { ThemeToggle } from "./theme-toggle";
 
-const links = [["/", "Bosh sahifa"], ["/projects", "Loyihalar"], ["/services", "Xizmatlar"], ["/media", "Media"], ["/about", "Biz haqimizda"], ["/contact", "Aloqa"]];
+const links = [["/", "Bosh sahifa"], ["/services", "Xizmatlar"], ["/projects", "Loyihalar"], ["/media", "Video"], ["/about", "Biz haqimizda"], ["/contact", "Aloqa"]];
 
 export function Header() {
   const path = usePathname();

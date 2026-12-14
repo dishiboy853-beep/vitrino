@@ -31,6 +31,17 @@ export function ProjectCard({ p }: { p: Project }) {
   );
 }
 
+export function ProjectTile({ p }: { p: Project }) {
+  const category = p.project_categories?.name ?? "Loyiha";
+  return (
+    <Link href={`/projects/${p.slug}`} className="tile-project reveal" aria-label={p.title}>
+      <div className="tp-art">{p.cover_url ? <img src={p.cover_url} alt="" loading="lazy" /> : <Art kind={category} label={p.title} />}</div>
+      <div className="tp-info"><b>{p.title}</b><small>{category}</small></div>
+      <span className="tp-go" aria-hidden="true"><Icon name="arrow" size={16} /></span>
+    </Link>
+  );
+}
+
 export function ServiceCard({ s }: { s: Service }) {
   return (
     <Link href={`/services/${s.slug}`} className="card hover stack reveal">

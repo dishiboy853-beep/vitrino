@@ -38,12 +38,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const week = (v: number[]) => v.slice(7).reduce((a, b) => a + b, 0);
   const visits = views.map((v) => Number(v.views));
   const stats: { label: string; value: number; icon: IconName; color: string; spark: number[]; added?: number }[] = [
-    { label: "Jami loyihalar", value: projects, icon: "folder", color: "#1f8bff", spark: projectSeries, added: week(projectSeries) },
+    { label: "Jami loyihalar", value: projects, icon: "folder", color: "#8a5cff", spark: projectSeries, added: week(projectSeries) },
     { label: "Yangi buyurtmalar", value: newOrders, icon: "cart", color: "#a45cff", spark: orderSeries, added: week(orderSeries) },
     { label: `Sayt tashriflari (${days} kun)`, value: visits.reduce((a, b) => a + b, 0), icon: "eye", color: "#1fd8a4", spark: visits },
     { label: "Jami media", value: media, icon: "play", color: "#ff9f1f", spark: mediaSeries, added: week(mediaSeries) },
   ];
-  const quick: [string, string, string, IconName, string][] = [["/admin/projects/new", "Loyiha qo‘shish", "Yangi loyiha yaratish", "plus", "#1f8bff"], ["/admin/media/new", "Video yuklash", "Media qo‘shish", "play", "#8b4dff"], ["/admin/blog/new", "Maqola yozish", "Blog post qo‘shish", "doc", "#12b39a"], ["/admin/services/new", "Xizmat qo‘shish", "Yangi xizmat", "gear", "#f59a12"]];
+  const quick: [string, string, string, IconName, string][] = [["/admin/projects/new", "Loyiha qo‘shish", "Yangi loyiha yaratish", "plus", "#8a5cff"], ["/admin/media/new", "Video yuklash", "Media qo‘shish", "play", "#8b4dff"], ["/admin/blog/new", "Maqola yozish", "Blog post qo‘shish", "doc", "#12b39a"], ["/admin/services/new", "Xizmat qo‘shish", "Yangi xizmat", "gear", "#f59a12"]];
   const today = new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Tashkent", dateStyle: "short" }).format(new Date());
   return (
     <div className="stack page" style={{ gap: 18 }}>
