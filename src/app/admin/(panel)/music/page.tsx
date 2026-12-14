@@ -10,11 +10,17 @@ export default async function MusicPage({ searchParams }: { searchParams: Promis
   const [row] = await list<{ value: Partial<Music> }>("site_settings?select=value&key=eq.music&scope=eq.published", { token });
   const m = cleanMusic(row?.value);
   const external = m.url && !m.url.includes("/storage/v1/object/public/media/");
+  let probe = "";
+  if (m.url.startsWith("https://")) {
+    try { const r = await fetch(m.url, { method: "HEAD", cache: "no-store" }); probe = r.ok ? `✅ fayl ochiladi (${r.headers.get("content-type") ?? "?"})` : `❌ fayl ochilmadi (HTTP ${r.status})`; } catch { probe = "❌ havolaga ulanib bo‘lmadi"; }
+  }
+  const status = !m.url ? "❌ qo‘shiq hali yuklanmagan" : !m.enabled ? "⏸ qo‘shiq bor, lekin “Musiqani yoqish” o‘chiq" : "✅ saytda yoqilgan";
   return (
     <div className="stack page">
       <h1 className="h2">🎵 Sayt musiqasi</h1>
       <p className="muted">Mijozlar saytga kirganda qo‘shiq yangraydi. Brauzerlar ovozli avtoplayni taqiqlaydi, shuning uchun “Avtomatik” rejimda musiqa mijozning <b>birinchi bosishi</b>da yumshoq boshlanadi. Mijoz tugma orqali o‘chirib qo‘ysa, eslab qolinadi.</p>
       {(await searchParams).saved && <p className="toast" role="status">Saqlandi ✅ (sayt 15 soniyada yangilanadi)</p>}
+      <div className="card stack"><b>Holat: {status}</b>{probe && <span className="small">{probe}</span>}{m.url && <audio src={m.url} controls preload="none" />}<small className="muted">Saqlagandan keyin sayt 15 soniyada yangilanadi; saytni qayta yuklang va sahifaga bir marta bosing — pastda 🎵 tugmasi chiqadi.</small></div>
       <form action={saveMusic} className="card stack">
         <label className="check"><input type="checkbox" name="enabled" defaultChecked={m.enabled} /><span><b>Musiqani yoqish</b><br /><small className="muted">Qo‘shiq yuklanmagan bo‘lsa yoqilmaydi.</small></span></label>
         <div className="stack"><b>1. Qo‘shiqni yuklang (MP3 / M4A, 50 MB gacha)</b>

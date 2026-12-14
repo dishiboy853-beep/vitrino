@@ -10,6 +10,7 @@ export function MusicPlayer({ m }: { m: Music }) {
   const [on, setOn] = useState(false);
   const [vol, setVol] = useState(m.volume);
   const [open, setOpen] = useState(false);
+  const [err, setErr] = useState("");
 
   const store = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
 
@@ -44,11 +45,11 @@ export function MusicPlayer({ m }: { m: Music }) {
 
   return (
     <div className={`music ${m.position}`} data-open={open}>
-      <audio ref={audio} src={m.url} loop={m.loop} preload="none" />
+      <audio ref={audio} src={m.url} loop={m.loop} preload="auto" onError={() => { setErr("Qo‘shiq ochilmadi"); setOn(false); }} />
       <button type="button" className={on ? "music-btn on" : "music-btn"} aria-pressed={on} aria-label={on ? "Musiqani to‘xtatish" : "Musiqani yoqish"} onClick={() => (on ? pause() : void play())}>
         {on ? <span className="eq" aria-hidden="true"><i /><i /><i /><i /></span> : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z" /></svg>}
       </button>
-      <button type="button" className="music-title" onClick={() => setOpen(!open)} aria-expanded={open}>{m.title}</button>
+      <button type="button" className="music-title" onClick={() => setOpen(!open)} aria-expanded={open}>{err || m.title}</button>
       {open && <input type="range" min={0} max={100} value={vol} onChange={(e) => setVolume(Number(e.target.value))} aria-label="Ovoz balandligi" />}
     </div>
   );

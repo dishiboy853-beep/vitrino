@@ -14,19 +14,22 @@ export function Uploader({ name, kind, initial }: { name: string; kind: "image" 
     setError("");
     for (const file of Array.from(files ?? []).slice(0, kind === "gallery" ? 30 : 1)) {
       if (file.size > 50 * 1024 * 1024) { setError(`${file.name}: 50 MB dan katta. Videoni YouTube'ga joylab, havolasini kiriting.`); continue; }
-      const target = await createUploadUrl(file.type);
-      if (!target) { setError(`${file.name}: format yoki ruxsat xatosi.`); continue; }
+      const guess: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", wav: "audio/wav" };
+      const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+      const mime = kind === "audio" ? (guess[ext] ?? (file.type === "audio/mp3" ? "audio/mpeg" : file.type)) : file.type;
+      const target = await createUploadUrl(mime);
+      if (!target) { setError(`${file.name}: format (${mime || "noma’lum"}) ruxsat etilmagan yoki admin sessiyasi tugagan — qayta kiring. Faqat MP3, M4A, OGG, WAV.`); continue; }
       const ok = await new Promise<boolean>((resolve) => {
         const xhr = new XMLHttpRequest();
         xhr.open("PUT", target.upload);
-        xhr.setRequestHeader("Content-Type", file.type);
+        xhr.setRequestHeader("Content-Type", mime);
         xhr.upload.onprogress = (e) => setProgress(Math.round((e.loaded / e.total) * 100));
-        xhr.onload = () => resolve(xhr.status < 300);
+        xhr.onload = () => { if (xhr.status >= 300) setError(`${file.name}: server rad etdi (${xhr.status}). 0007 SQL ishga tushganini va hajm 50 MB dan kichikligini tekshiring. ${xhr.responseText.slice(0, 120)}`); resolve(xhr.status < 300); };
         xhr.onerror = () => resolve(false);
         xhr.send(file);
       });
       setProgress(null);
-      if (!ok) setError(`${file.name}: yuklanmadi.`);
+      if (!ok) setError((e) => e || `${file.name}: yuklanmadi.`);
       else setValue((v) => (kind === "gallery" ? [v, target.url].filter(Boolean).join("\n") : target.url));
     }
   }
