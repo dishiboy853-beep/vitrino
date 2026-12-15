@@ -14,7 +14,7 @@ export function socialProvider(meta?: { provider?: string; providers?: string[] 
 }
 export const appleEnabled = () => process.env.NEXT_PUBLIC_APPLE_LOGIN === "1";
 
-export type Customer = { id: string; email: string | null; name: string; avatar: string | null; provider: string; blocked: boolean; unavailable: boolean };
+export type Customer = { id: string; email: string | null; name: string; avatar: string | null; since: string | null; provider: string; blocked: boolean; unavailable: boolean };
 
 // Mijoz faqat Google/Apple orqali kirgan bo'lsa tan olinadi. Bloklanganlik har safar bazadan tekshiriladi.
 // Tekshiruv ishlamasa, xavfsizlik uchun bloklangan deb hisoblanadi.
@@ -25,7 +25,7 @@ export const getCustomer = cache(async (): Promise<Customer | null> => {
   try {
     const res = await sb("/auth/v1/user", { token });
     if (!res.ok) return null;
-    const u = (await res.json()) as { id: string; email?: string; app_metadata?: { provider?: string; providers?: string[] }; user_metadata?: { full_name?: string; name?: string; avatar_url?: string; picture?: string; custom_avatar?: string } };
+    const u = (await res.json()) as { id: string; email?: string; created_at?: string; app_metadata?: { provider?: string; providers?: string[] }; user_metadata?: { full_name?: string; name?: string; avatar_url?: string; picture?: string; custom_avatar?: string } };
     const provider = socialProvider(u.app_metadata);
     if (!provider) return null;
     let b = await sb(`/rest/v1/blocked_users?select=user_id,until&user_id=eq.${u.id}`, { service: true });
@@ -36,7 +36,7 @@ export const getCustomer = cache(async (): Promise<Customer | null> => {
     // until bo'sh = doimiy blok; kelajakdagi sana = muddatli blok; o'tib ketgan sana = blok tugagan
     const blocked = unavailable || ((await b.json()) as { until: string | null }[]).some((r) => !r.until || new Date(r.until) > new Date());
     const pic = u.user_metadata?.custom_avatar || u.user_metadata?.avatar_url || u.user_metadata?.picture || "";
-    return { id: u.id, email: u.email ?? null, name: u.user_metadata?.full_name ?? u.user_metadata?.name ?? "", avatar: /^https:\/\//.test(pic) ? pic : null, provider, blocked, unavailable };
+    return { id: u.id, email: u.email ?? null, name: u.user_metadata?.full_name ?? u.user_metadata?.name ?? "", avatar: /^https:\/\//.test(pic) ? pic : null, since: u.created_at ?? null, provider, blocked, unavailable };
   } catch {
     return null;
   }

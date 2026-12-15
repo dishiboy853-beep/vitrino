@@ -208,3 +208,26 @@ export async function saveContent(id: string, form: FormData) {
   if (!res.ok) return back(id, "Saqlanmadi.", true);
   revalidatePath(`/my-bots/${id}`); revalidatePath(`/tg/${id}`); back(id, "Saqlandi ✅");
 }
+
+// ---------- Obunachilarga ommaviy xabar ----------
+export async function broadcastToSubs(id: string, form: FormData) {
+  const o = await own(id); if (!o) return;
+  const msg = text(form, "text", 1000);
+  if (msg.length < 2) return back(id, "Xabar matnini yozing.", true);
+  if (!o.bot.running || !isLive(o.bot) || !o.token) return back(id, "Xabar yuborish uchun bot ishlab turishi kerak.", true);
+  if (!(await allow(`bfbc:${o.c.id}`, 3, 3600))) return back(id, "Soatiga 3 martagacha ommaviy xabar yuborish mumkin.", true);
+  const r = await sb(`/rest/v1/bf_subscribers?select=chat_id&bot_id=eq.${id}&blocked=eq.false&order=last_seen.desc&limit=300`, { service: true });
+  if (!r.ok) return back(id, "Obunachilar jadvali topilmadi. 0012 SQL ishga tushirilganini tekshiring.", true);
+  const subs = (await r.json()) as { chat_id: number }[];
+  if (!subs.length) return back(id, "Hozircha obunachilar yo‘q (botga kimdir yozishi kerak).", true);
+  let sent = 0, failed = 0; const gone: number[] = [];
+  for (let i = 0; i < subs.length; i += 15) {
+    await Promise.all(subs.slice(i, i + 15).map(async (s) => {
+      const x = await tg(o.token!, "sendMessage", { chat_id: s.chat_id, text: msg, disable_web_page_preview: true });
+      if (x.ok) sent++; else { failed++; if (/blocked|deactivated|chat not found/i.test(x.description ?? "")) gone.push(s.chat_id); }
+    }));
+  }
+  if (gone.length) await sb(`/rest/v1/bf_subscribers?bot_id=eq.${id}&chat_id=in.(${gone.join(",")})`, { service: true, method: "PATCH", body: JSON.stringify({ blocked: true }) });
+  await log(id, "info", `Ommaviy xabar: ${sent} ta yetkazildi, ${failed} ta xato`);
+  revalidatePath(`/my-bots/${id}`); back(id, `Yuborildi: ${sent} ta. Yetkazilmadi: ${failed} ta.`);
+}

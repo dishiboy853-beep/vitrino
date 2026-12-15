@@ -162,3 +162,11 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 select public.t_denied('select * from public.bf_items', 'foydalanuvchi bf_items ga to''g''ridan-to''g''ri kira olmaydi');
 select public.t_denied('insert into public.bf_items (bot_id, kind, title) values (gen_random_uuid(), ''movie'', ''x'')', 'foydalanuvchi bf_items ga yoza olmaydi');
 reset role;
+
+-- 0012: bot obunachilari
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select public.t_denied('select * from public.bf_subscribers', 'foydalanuvchi obunachilar jadvaliga kira olmaydi');
+set role anon;
+select public.t_denied('select * from public.bf_subscribers', 'anon obunachilarni ko''ra olmaydi');
+reset role;

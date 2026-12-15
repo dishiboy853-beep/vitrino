@@ -575,3 +575,19 @@ footer,.footer{border-radius:32px}
 @media(max-width:900px){.hero{grid-template-columns:1fr}.hero .h1{font-size:clamp(1.9rem,8vw,2.8rem)}}
 .hero .gl-host{inset:-4% -2%}
 @media(max-width:1100px){.hero .gl-host{inset:-2% 0}}
+
+/* ===== v10: mijoz profili ===== */
+.pbar{height:6px;border-radius:99px;background:rgb(255 255 255/.12);overflow:hidden;max-width:260px}
+.pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#6d3df2,#d16bff);box-shadow:0 0 12px rgb(180 120 255/.7)}
+.pnav{position:sticky;top:76px;z-index:5;display:flex;gap:8px;overflow-x:auto;padding:8px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);scrollbar-width:none}
+.pnav::-webkit-scrollbar{display:none}
+.pnav a{flex:none;padding:8px 14px;border-radius:999px;font-size:.84rem;font-weight:700;color:var(--muted);transition:background .2s,color .2s}
+.pnav a:hover{background:var(--glow);color:var(--text)}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.bdg{padding:7px 13px;border-radius:999px;font-size:.8rem;font-weight:700;border:1px dashed var(--line);color:var(--muted);opacity:.6;filter:grayscale(.9)}
+.bdg.on{opacity:1;filter:none;color:var(--text);border:1px solid rgb(170 130 255/.55);background:linear-gradient(135deg,rgb(124 77 255/.22),rgb(209 107 255/.16));box-shadow:0 0 18px rgb(140 90 255/.25)}
+.timeline{list-style:none;margin:0;padding:0 0 0 6px;display:grid;gap:14px;border-left:2px solid var(--line);margin-left:14px}
+.timeline li{position:relative;display:flex;gap:12px;align-items:center;padding-left:18px}
+.timeline li>span{position:absolute;left:-23px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--card);border:1px solid rgb(170 130 255/.5);font-size:.85rem}
+.me [id]{scroll-margin-top:140px}
+@media(max-width:640px){.pnav{top:64px}}
