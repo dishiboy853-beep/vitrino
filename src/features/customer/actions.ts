@@ -86,3 +86,40 @@ export async function markNoticeRead(id: string) {
   await sb(`/rest/v1/user_notices?id=eq.${id}&user_id=eq.${c.id}`, { service: true, method: "PATCH", body: JSON.stringify({ read_at: new Date().toISOString() }) });
   revalidatePath("/account");
 }
+
+// Profil rasmi: mijoz o'zi yuklaydi (JPG/PNG/WebP, 2 MB gacha). Yo'q bo'lsa Google rasmi ishlatiladi.
+export type AvatarState = { message?: string; ok?: boolean };
+const IMG: { mime: string; ext: string; ok: (b: Uint8Array) => boolean }[] = [
+  { mime: "image/jpeg", ext: "jpg", ok: (b) => b[0] === 0xff && b[1] === 0xd8 },
+  { mime: "image/png", ext: "png", ok: (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 },
+  { mime: "image/webp", ext: "webp", ok: (b) => b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45 },
+];
+async function setMeta(token: string, data: Record<string, unknown>) {
+  return sb("/auth/v1/user", { token, method: "PUT", body: JSON.stringify({ data }) });
+}
+export async function uploadAvatar(_: AvatarState, form: FormData): Promise<AvatarState> {
+  const c = await getCustomer();
+  const token = (await cookies()).get(C_ACCESS)?.value;
+  if (!c || c.blocked || !token) return { message: "Avval hisobga kiring." };
+  if (!(await allow(`avatar:${c.id}`, 8, 3600))) return { message: "Juda ko‘p urinish. Keyinroq qayta urinib ko‘ring." };
+  const f = form.get("file");
+  if (!(f instanceof File) || f.size === 0) return { message: "Rasm tanlang." };
+  if (f.size > 2 * 1024 * 1024) return { message: "Rasm 2 MB dan kichik bo‘lsin." };
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const kind = IMG.find((k) => k.ok(bytes));
+  if (!kind) return { message: "Faqat JPG, PNG yoki WebP rasm yuklash mumkin." };
+  const path = `avatars/${c.id}.${kind.ext}`;
+  const put = await sb(`/storage/v1/object/media/${path}`, { service: true, method: "POST", headers: { "Content-Type": kind.mime, "x-upsert": "true" }, body: bytes as BodyInit });
+  if (!put.ok) return { message: "Rasm saqlanmadi. Keyinroq urinib ko‘ring." };
+  const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/media/${path}?v=${Date.now()}`;
+  if (!(await setMeta(token, { custom_avatar: url })).ok) return { message: "Rasm saqlanmadi. Keyinroq urinib ko‘ring." };
+  revalidatePath("/account");
+  return { ok: true, message: "Profil rasmi yangilandi ✅" };
+}
+export async function removeAvatar() {
+  const c = await getCustomer();
+  const token = (await cookies()).get(C_ACCESS)?.value;
+  if (!c || !token) return;
+  await setMeta(token, { custom_avatar: null });
+  revalidatePath("/account");
+}

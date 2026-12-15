@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AvatarForm } from "@/components/forms/avatar-form";
 import Link from "next/link";
 import { ReviewForm } from "@/components/forms/review-form";
 import { CustomerLogin } from "@/components/forms/customer-login";
@@ -61,6 +62,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <span className="tier">{tierIcon} {tierName}</span>
           <h1 className="h1">Salom, <span className="grad">{first}</span></h1>
           <p className="muted small">{c.email} · {c.provider === "apple" ? "Apple" : "Google"} orqali kirgan</p>
+          <AvatarForm />
         </div>
         <div className="row hero-actions">
           <Link href="/order" className="btn primary">+ Yangi buyurtma</Link>
