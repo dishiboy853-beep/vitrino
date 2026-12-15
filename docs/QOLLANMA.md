@@ -73,3 +73,6 @@ SQL: `0012_botstudio_subs.sql`.
 
 ### Face ID / Touch ID bilan admin kirishi (passkey)
 `/admin/devices` → "Shu qurilmaga Face ID / Touch ID qo'shish". Keyin `/admin/login` da "🔐 Face ID / Touch ID bilan kirish" tugmasi. Rasm saqlanmaydi — qurilma yuzni o'zi tekshiradi (WebAuthn), biometrik tasdiq majburiy. Kerak: `npm install @simplewebauthn/server@13 @simplewebauthn/browser@13`, SQL `0014_admin_passkeys.sql`. Domen o'zgarsa (masalan vitrino.uz), passkey'larni qayta qo'shish kerak.
+
+### Reklama bannerlari
+Admin → `/admin/banners` (bosh sahifadagi havola) → **+ Qo'shish**: joylashuv (eng tepa chiziq / bosh sahifa / loyiha-xizmat sahifalari / barcha sahifalar pasti), rasm (1200×300), matn, havola (https), boshlanish-tugash vaqti, "Yoqilgan". Ko'rishlar va bosishlar haqiqiy sanaladi (ro'yxat pastidagi statistika). SQL: `0015_ads.sql`.

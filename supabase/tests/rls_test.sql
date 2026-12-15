@@ -184,3 +184,18 @@ select public.t_denied('select * from public.admin_passkeys', 'foydalanuvchi pas
 select public.t_denied('insert into public.admin_passkeys (id, admin_id, public_key) values (''abcdefgh1'', gen_random_uuid(), ''x'')', 'foydalanuvchi o''ziga passkey qo''sha olmaydi');
 select public.t_denied('select * from public.webauthn_challenges', 'challenge jadvali yopiq');
 reset role;
+
+-- 0015: reklamalar
+set role service_role;
+insert into public.ads (title, placement, is_active) values ('Faol', 'home', true), ('O''chiq', 'home', false);
+insert into public.ads (title, placement, is_active, ends_at) values ('Tugagan', 'top', true, now() - interval '1 day');
+set role anon;
+select public.t_ok((select count(*) from public.ads) = 1, 'anon faqat faol va muddati tugamagan reklamani ko''radi');
+update public.ads set clicks = 999;
+select public.t_ok((select count(*) from public.ads where clicks = 999) = 0, 'anon reklama hisobini o''zgartira olmaydi (RLS 0 qator)');
+select public.t_denied('select public.ad_hit(gen_random_uuid(), ''click'')', 'anon ad_hit chaqira olmaydi');
+select public.t_denied('insert into public.ads (title) values (''hack'')', 'anon reklama qo''sha olmaydi');
+set role service_role;
+select public.ad_hit((select id from public.ads where title = 'Faol'), 'view');
+select public.t_ok((select views from public.ads where title = 'Faol') = 1, 'server ko''rishni sanaydi');
+reset role;

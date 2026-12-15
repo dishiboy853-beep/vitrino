@@ -1,3 +1,4 @@
+import { AdBanner } from "@/components/layout/ad-banner";
 import Link from "next/link";
 import { Header } from "@/components/layout/header";
 import { MobileNav } from "@/components/layout/mobile-nav";
@@ -26,8 +27,10 @@ export default async function PublicLayout({ children }: { children: React.React
       <Motion />
       {flags.maintenance && <div className="announce warn">⚠️ Texnik ishlar rejimi yoqilgan — mehmonlar sayt o‘rniga ogohlantirish ko‘radi (siz adminsiz).</div>}
       {flags.announcement && (flags.announcement_url ? <a className="announce" href={flags.announcement_url}>{flags.announcement} →</a> : <div className="announce">{flags.announcement}</div>)}
+      <AdBanner placement="top" />
       <Header />
       <main className="wrap">{children}</main>
+      <div className="wrap"><AdBanner placement="footer" /></div>
       <footer className="footer">
         <div className="giant" aria-hidden="true">VITRINO</div>
         <div className="wrap stack">

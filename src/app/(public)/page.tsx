@@ -1,3 +1,4 @@
+import { AdBanner } from "@/components/layout/ad-banner";
 import Link from "next/link";
 import { MediaGallery, type Media } from "@/components/media/media-gallery";
 import { ProjectTile, type Project, type Service } from "@/components/sections/cards";
@@ -58,6 +59,7 @@ export default async function HomePage() {
         <div className="sparks" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i } as React.CSSProperties} />)}</div>
         <a href="#xizmatlar" className="scroll-hint"><span />Pastga<br />aylaning</a>
       </section>
+      <AdBanner placement="home" />
 
       <section id="xizmatlar" className="glass-row reveal" style={{ scrollMarginTop: 90 }}>
         <div className="gr-intro stack">

@@ -19,6 +19,10 @@ export default async function ResourcePage({ params, searchParams }: { params: P
         <div className="card table"><table><thead><tr><th>Nomi</th><th>Holat</th><th>Amal</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.id}><td>{String(r[res.titleField])}</td><td><span className="badge">{state(r)}</span></td><td><Link className="link" href={`/admin/${slug}/${r.id}`}>Tahrirlash</Link></td></tr>)}</tbody></table></div>
       ) : <p className="empty">Hozircha bo‘sh. Birinchisini qo‘shing.</p>}
+      {slug === "banners" && rows.length > 0 && (
+        <div className="card table"><h3 className="h3">📊 Statistika (haqiqiy hisob)</h3><table><thead><tr><th>Baner</th><th>Joy</th><th>Ko‘rishlar</th><th>Bosishlar</th><th>CTR</th></tr></thead>
+          <tbody>{rows.map((r) => { const v = Number(r.views ?? 0), c = Number(r.clicks ?? 0); return <tr key={r.id}><td>{String(r.title)}</td><td>{String(r.placement)}</td><td>{v}</td><td>{c}</td><td>{v ? ((c / v) * 100).toFixed(1) + "%" : "—"}</td></tr>; })}</tbody></table></div>
+      )}
     </div>
   );
 }

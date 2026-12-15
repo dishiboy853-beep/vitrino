@@ -1,3 +1,4 @@
+import { AdBanner } from "@/components/layout/ad-banner";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ProjectCard, type Project } from "@/components/sections/cards";
@@ -22,6 +23,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   return (
     <section className="section">
       <h1 className="h1 head">Loyihalar</h1>
+      <AdBanner placement="inline" />
       <form className="row" style={{ marginBottom: 24 }}>
         <input className="input" style={{ maxWidth: 280 }} name="q" defaultValue={q} placeholder="Qidirish..." aria-label="Qidirish" />
         <select className="input" style={{ maxWidth: 220 }} name="category" defaultValue={category ?? ""} aria-label="Kategoriya"><option value="">Barcha kategoriyalar</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>

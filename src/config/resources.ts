@@ -49,6 +49,17 @@ export const resources: Record<string, Resource> = {
       f("cta_text", "Tugma matni"), f("is_visible", "Saytda ko‘rinsin", "bool"), f("sort_order", "Tartib", "number"),
     ],
   },
+  banners: {
+    table: "ads", title: "Reklama bannerlari", one: "Baner", titleField: "title", order: "created_at.desc",
+    fields: [
+      f("title", "Nomi (faqat adminga ko‘rinadi)", "text", true),
+      { name: "placement", label: "Joylashuvi", type: "select", options: [["top", "Eng tepada (matnli chiziq)"], ["home", "Bosh sahifa (hero ostida)"], ["inline", "Loyihalar / Xizmatlar / Media sahifalari"], ["footer", "Barcha sahifalar pastida"]] },
+      f("image_url", "Baner rasmi (tavsiya: 1200×300)", "image"), f("text", "Matn (tepa chiziq uchun yoki rasm ostida)", "textarea"),
+      f("link_url", "Bosilganda ochiladigan havola (https://…)", "url"),
+      f("starts_at", "Boshlanish vaqti (ixtiyoriy)", "datetime"), f("ends_at", "Tugash vaqti (ixtiyoriy)", "datetime"),
+      f("sort_order", "Tartib", "number"), f("is_active", "Yoqilgan (saytda ko‘rinsin)", "bool"),
+    ],
+  },
   blog: post("blog_posts", "Blog"),
   news: post("news_posts", "Yangiliklar"),
   guides: post("guides", "Qo‘llanmalar"),

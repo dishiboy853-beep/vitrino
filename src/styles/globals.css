@@ -591,3 +591,12 @@ footer,.footer{border-radius:32px}
 .timeline li>span{position:absolute;left:-23px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--card);border:1px solid rgb(170 130 255/.5);font-size:.85rem}
 .me [id]{scroll-margin-top:140px}
 @media(max-width:640px){.pnav{top:64px}}
+
+/* ===== reklama bannerlari ===== */
+.ad{position:relative;margin:22px 0;border-radius:22px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.ad a{display:block;color:inherit}
+.ad img{display:block;width:100%;height:auto;max-height:300px;object-fit:cover}
+.ad-text{display:block;padding:12px 16px;font-weight:600}
+.ad-tag{position:absolute;top:8px;right:10px;z-index:2;padding:2px 8px;border-radius:99px;font-size:.66rem;letter-spacing:.04em;text-transform:uppercase;background:rgb(0 0 0/.55);color:#fff}
+.ad-footer{margin:0 auto 24px;max-width:1100px}
+.ad-top{font-weight:700}

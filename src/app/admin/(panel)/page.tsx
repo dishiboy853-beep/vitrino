@@ -49,7 +49,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <div className="stack page" style={{ gap: 18 }}>
       <LiveRefresh seconds={30} />
       <div className="welcome">
-        <div><h1 className="h2">👋 Xush kelibsiz!</h1><p className="muted">VITRINO boshqaruv markaziga xush kelibsiz. Bu yerda barcha loyiha va jarayonlarni boshqarasiz. Mijozlar: {clients}</p></div>
+        <div><h1 className="h2">👋 Xush kelibsiz!</h1><p className="muted">VITRINO boshqaruv markaziga xush kelibsiz. Bu yerda barcha loyiha va jarayonlarni boshqarasiz. Mijozlar: {clients}</p><p className="small"><Link className="link" href="/admin/banners">📢 Reklama bannerlari</Link> · <Link className="link" href="/admin/bot-orders">🏭 Bot Factory</Link> · <Link className="link" href="/admin/devices">📱 Qurilmalar</Link></p></div>
         <div className="welcome-art" aria-hidden="true"><HeroLogo /></div>
         <span className="chip" style={{ cursor: "default" }}>📅 Bugun: {today}</span>
       </div>
