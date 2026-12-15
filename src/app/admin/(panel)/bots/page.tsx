@@ -17,6 +17,7 @@ export default async function BotsPage({ searchParams }: { searchParams: Promise
   return (
     <div className="stack page">
       <h1 className="h2">Telegram botlar</h1>
+      <p className="small"><a className="link" href="/admin/bot-orders">🏭 Bot Factory — mijoz botlari, to‘lovlar, tariflar →</a></p>
       <p className="muted">Bir nechta bot ulang. Yangi buyurtma va mijoz xabarlari adminning chatiga boradi; mijozlar botda <b>/status</b>, <b>/watch</b> buyruqlaridan foydalanadi.</p>
       {sp.ok && <p className="toast" role="status">{sp.ok}</p>}
       {sp.err && <p className="toast error" role="alert">{sp.err}</p>}

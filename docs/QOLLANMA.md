@@ -42,3 +42,14 @@ SQL: `supabase/migrations/0009_users_reviews.sql` ni Supabase SQL Editor'da ishg
 
 **3D kristall (bosh sahifa):** sichqoncha/barmoq bilan buring, bosing — puls, ikki marta bosing — transformatsiya (3-sidan easter egg). Sifatni majburlash: `?gl=high|medium|low`. Web/Mobil/Bot/AI yozuvlari orbita bilan birga aylanadi. WebGL yo'q yoki "kamroq harakat" yoqilgan bo'lsa yengil variant ko'rinadi.
 Kerak: `npm install three && npm install -D @types/three`
+
+---
+
+## Bot Factory (mijozlar uchun o'z Telegram botlari) — v13
+
+- Mijoz: `/my-bots` → **+ Yangi bot** (5 bosqich: nom, tur, tavsif, BotFather tokeni, tasdiq). Token Telegram `getMe` bilan tekshiriladi va AES-256-GCM bilan shifrlanib saqlanadi.
+- Admin: `/admin/bot-orders` (yoki Telegram botlar sahifasidagi havola) → botni **Tasdiqlash** = 24 soatlik sinov boshlanadi va haqiqiy Telegram webhook ulanadi.
+- Sinov tugasa bot avtomatik to'xtaydi (webhook o'chadi). Mijoz tarif tanlab chek yuklaydi, admin tasdiqlasa bot tarif muddatiga faollashadi.
+- Admin: tariflar (CRUD), sinov soati, bot limiti, to'lov rekvizitlari, sinovni uzaytirish, bot to'xtatish/ishga tushirish/o'chirish, daromad va "sinovdan to'lovga" ko'rsatkichi.
+- Himoya: har bir bot o'z maxfiy kaliti bilan webhook qiladi; bir Telegram bot faqat bir marta sinov oladi (o'chirilsa ham); jadvallar RLS bilan yopiq; mijoz botni o'zi faollashtira olmaydi.
+- Kerak: Supabase'da `0010_botstudio.sql`. Ixtiyoriy: Vercel env `BF_ENCRYPTION_KEY` (uzun tasodifiy matn). Hozircha bot: /start salomlashuv va avtomatik javob bilan ishlaydi.

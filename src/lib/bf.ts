@@ -1,0 +1,107 @@
+import "server-only";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { sb } from "./supabase";
+import { tg } from "./telegram";
+
+export type BfStatus = "pending" | "trial" | "active" | "expired" | "rejected";
+export type BfBot = {
+  id: string; user_id: string; name: string; kind: string; description: string; username: string | null; status: BfStatus; running: boolean;
+  reject_reason: string | null; welcome: string; auto_reply: string; trial_started_at: string | null; trial_ends_at: string | null; paid_until: string | null; created_at: string; deleted_at: string | null;
+};
+export const BOT_COLS = "id,user_id,name,kind,description,username,status,running,reject_reason,welcome,auto_reply,trial_started_at,trial_ends_at,paid_until,created_at,deleted_at";
+export type BfPlan = { id: string; name: string; price: number; days: number; features: string[]; active: boolean; sort: number };
+export type BfSettings = { trial_hours: number; max_bots: number; pay_info: string };
+export const BF_DEFAULTS: BfSettings = { trial_hours: 24, max_bots: 3, pay_info: "" };
+
+export const KINDS: Record<string, string> = {
+  sales: "Savdo boti", shop: "Internet do‘kon boti", orders: "Buyurtma qabul qilish boti", payment: "To‘lov boti",
+  support: "Mijozlar bilan aloqa boti", auto: "Avtomatlashtirilgan xizmat boti", ai: "AI chatbot", personal: "Shaxsiy bot", other: "Boshqa turdagi bot",
+};
+export const STATUS_TEXT: Record<BfStatus, string> = { pending: "Admin tasdig‘i kutilmoqda", trial: "Sinov muddatida", active: "Faol (to‘langan)", expired: "Muddati tugagan", rejected: "Rad etilgan" };
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const TOKEN_RE = /^\d{6,12}:[A-Za-z0-9_-]{30,50}$/;
+
+// --- Token shifrlash (AES-256-GCM). Kalit: BF_ENCRYPTION_KEY, bo'lmasa service-role kalitidan hosil qilinadi.
+const key = () => createHash("sha256").update(process.env.BF_ENCRYPTION_KEY || `bf:${process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""}`).digest();
+export function encrypt(text: string): string {
+  const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", key(), iv);
+  const ct = Buffer.concat([c.update(text, "utf8"), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), ct]).toString("base64");
+}
+export function decrypt(b64: string): string | null {
+  try {
+    const raw = Buffer.from(b64, "base64"), d = createDecipheriv("aes-256-gcm", key(), raw.subarray(0, 12));
+    d.setAuthTag(raw.subarray(12, 28));
+    return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString("utf8");
+  } catch { return null; }
+}
+export const secretEq = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
+export const newSecret = () => randomBytes(24).toString("hex");
+
+export async function getSettings(): Promise<BfSettings> {
+  try {
+    const r = await sb("/rest/v1/site_settings?select=value&key=eq.bf&scope=eq.published", { service: true });
+    const [row] = r.ok ? ((await r.json()) as { value: Partial<BfSettings> }[]) : [];
+    const v = row?.value ?? {};
+    return { trial_hours: clamp(v.trial_hours, 1, 720, 24), max_bots: clamp(v.max_bots, 1, 50, 3), pay_info: String(v.pay_info ?? "").slice(0, 1000) };
+  } catch { return BF_DEFAULTS; }
+}
+const clamp = (n: unknown, a: number, b: number, d: number) => { const x = Number(n); return Number.isFinite(x) ? Math.min(b, Math.max(a, Math.round(x))) : d; };
+
+export async function getToken(botId: string): Promise<string | null> {
+  const r = await sb(`/rest/v1/bf_bots?select=token_enc&id=eq.${botId}`, { service: true });
+  const [row] = r.ok ? ((await r.json()) as { token_enc: string }[]) : [];
+  return row ? decrypt(row.token_enc) : null;
+}
+
+export async function log(botId: string, level: "info" | "warn" | "error" | "msg", message: string) {
+  await sb("/rest/v1/bf_logs", { service: true, method: "POST", body: JSON.stringify({ bot_id: botId, level, message: message.slice(0, 300) }) }).catch(() => null);
+}
+export async function notify(userId: string, title: string, body = "", link = "/my-bots") {
+  await sb("/rest/v1/bf_notifications", { service: true, method: "POST", body: JSON.stringify({ user_id: userId, title, body: body.slice(0, 300), link }) }).catch(() => null);
+}
+export async function audit(actor: string | null, action: string, entityId: string) {
+  await sb("/rest/v1/audit_logs", { service: true, method: "POST", body: JSON.stringify({ actor_id: actor, action, entity: "bot_factory", entity_id: entityId }) }).catch(() => null);
+}
+
+// --- Haqiqiy Telegram webhook: faqat shu orqali "ishlayotgan" bot hisoblanadi
+const hookUrl = (id: string) => `${(process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "")}/api/bf/${id}`;
+export async function hookOn(bot: { id: string }, token: string, secret: string) {
+  return tg(token, "setWebhook", { url: hookUrl(bot.id), secret_token: secret, allowed_updates: ["message"], drop_pending_updates: true });
+}
+export const hookOff = (token: string) => tg(token, "deleteWebhook", { drop_pending_updates: true });
+
+export const isLive = (b: Pick<BfBot, "status" | "trial_ends_at" | "paid_until" | "deleted_at">, now = Date.now()) =>
+  !b.deleted_at && ((b.status === "trial" && !!b.trial_ends_at && new Date(b.trial_ends_at).getTime() > now) || (b.status === "active" && !!b.paid_until && new Date(b.paid_until).getTime() > now));
+
+// Muddati tugagan botlarni to'xtatadi (webhook o'chadi), tugashiga <3 soat qolganlarga ogohlantirish yuboradi.
+// Cron shart emas: panel, dashboard va webhook ochilganda chaqiriladi.
+export async function enforceExpiry(userId?: string) {
+  const nowIso = new Date().toISOString();
+  const scope = userId ? `&user_id=eq.${userId}` : "";
+  const r = await sb(`/rest/v1/bf_bots?select=id,user_id,name,status,trial_ends_at,paid_until,warned_at,token_enc,running&deleted_at=is.null&status=in.(trial,active)${scope}`, { service: true });
+  if (!r.ok) return;
+  const rows = (await r.json()) as { id: string; user_id: string; name: string; status: BfStatus; trial_ends_at: string | null; paid_until: string | null; warned_at: string | null; token_enc: string }[];
+  for (const b of rows) {
+    const end = new Date((b.status === "trial" ? b.trial_ends_at : b.paid_until) ?? 0).getTime();
+    if (end <= Date.now()) {
+      await sb(`/rest/v1/bf_bots?id=eq.${b.id}&status=in.(trial,active)`, { service: true, method: "PATCH", body: JSON.stringify({ status: "expired", running: false }) });
+      const t = decrypt(b.token_enc); if (t) await hookOff(t);
+      await log(b.id, "warn", b.status === "trial" ? "Sinov muddati tugadi, bot to‘xtatildi" : "Obuna muddati tugadi, bot to‘xtatildi");
+      await notify(b.user_id, `«${b.name}»: ${b.status === "trial" ? "sinov muddati" : "obuna muddati"} tugadi`, "Bot to‘xtatildi. Davom ettirish uchun tarif tanlab to‘lov qiling.", `/my-bots/${b.id}`);
+    } else if (end - Date.now() < 3 * 3600_000 && !b.warned_at) {
+      await sb(`/rest/v1/bf_bots?id=eq.${b.id}`, { service: true, method: "PATCH", body: JSON.stringify({ warned_at: nowIso }) });
+      await notify(b.user_id, `«${b.name}»: muddat tugashiga 3 soatdan kam qoldi`, "To‘xtab qolmasligi uchun oldindan to‘lov qiling.", `/my-bots/${b.id}`);
+    }
+  }
+}
+
+export function leftText(iso: string | null): string {
+  if (!iso) return "—";
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return "tugagan";
+  const d = Math.floor(ms / 86400_000), h = Math.floor((ms % 86400_000) / 3600_000), m = Math.floor((ms % 3600_000) / 60_000);
+  return `${d ? d + " kun " : ""}${h} soat ${m} daqiqa qoldi`;
+}
+export const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent", dateStyle: "medium", timeStyle: "short" }) : "—");
+export const money = (n: number) => `${n.toLocaleString("ru-RU")} so‘m`;

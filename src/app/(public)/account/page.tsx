@@ -66,6 +66,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </div>
         <div className="row hero-actions">
           <Link href="/order" className="btn primary">+ Yangi buyurtma</Link>
+          <Link href="/my-bots" className="btn">🤖 Mening botlarim</Link>
           <form action={customerLogout}><button className="btn">Chiqish</button></form>
         </div>
       </div>

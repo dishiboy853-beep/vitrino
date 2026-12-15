@@ -140,3 +140,18 @@ reset role;
 set role anon;
 select public.t_ok((select count(*) from public.reviews) = 0, 'anon tasdiqlanmagan sharhni ko''rmaydi');
 reset role;
+
+-- 0010: Bot Factory jadvallari faqat serverga ochiq
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select public.t_denied('select * from public.bf_bots', 'foydalanuvchi bf_bots ni ko''ra olmaydi (token_enc himoyada)');
+select public.t_denied('insert into public.bf_payments (bot_id, user_id, plan_name, plan_days, amount) values (gen_random_uuid(), gen_random_uuid(), ''x'', 1, 1)', 'foydalanuvchi o''zi to''lovni yoza olmaydi');
+select public.t_denied('update public.bf_bots set status = ''active''', 'foydalanuvchi botni o''zi faollashtira olmaydi');
+select public.t_denied('select * from public.bf_notifications', 'foydalanuvchi bf_notifications ga kira olmaydi');
+set role anon;
+select public.t_denied('select * from public.bf_bots', 'anon bf_bots ni ko''ra olmaydi');
+select public.t_denied('select * from public.bf_plans', 'anon bf_plans ga kira olmaydi');
+set role service_role;
+insert into public.bf_plans (name, price, days) values ('Oylik', 99000, 30);
+select public.t_ok((select count(*) from public.bf_plans) = 1, 'server tarif yozadi');
+reset role;
