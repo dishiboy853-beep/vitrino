@@ -17,6 +17,8 @@
     "admin:create": "node --env-file=.env.local scripts/create-admin.mjs"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^13.3.0",
+    "@simplewebauthn/server": "^13.3.3",
     "next": "^16",
     "react": "^19",
     "react-dom": "^19",

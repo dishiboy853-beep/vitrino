@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireAdmin, ACCESS, REFRESH } from "@/lib/auth";
+import { PasskeyAdd } from "@/components/admin/passkey";
+import { revalidatePath } from "next/cache";
 import { DEV_COOKIE } from "@/lib/devices";
 import { fmtDate } from "@/lib/bf";
 import { list, sb } from "@/lib/supabase";
@@ -17,10 +19,18 @@ async function logoutEverywhere() {
   redirect("/admin/login");
 }
 
+async function removePasskey(id: string) {
+  "use server";
+  const a = await requireAdmin();
+  await sb(`/rest/v1/admin_passkeys?id=eq.${encodeURIComponent(id)}&admin_id=eq.${a.id}`, { service: true, method: "DELETE" });
+  revalidatePath("/admin/devices");
+}
+
 export default async function Devices() {
   const a = await requireAdmin();
   const mine = (await cookies()).get(DEV_COOKIE)?.value;
   const devs = await list<Dev>(`admin_devices?select=*&admin_id=eq.${a.id}&order=last_seen.desc`, { service: true });
+  const keys = await list<{ id: string; label: string; created_at: string; last_used: string | null }>(`admin_passkeys?select=id,label,created_at,last_used&admin_id=eq.${a.id}&order=created_at.desc`, { service: true });
   const recent = devs.filter((d) => Date.now() - new Date(d.last_seen).getTime() < 30 * 86400_000).length;
   return (
     <div className="stack page">
@@ -31,6 +41,14 @@ export default async function Devices() {
         {devs.length === 0 && <tr><td colSpan={5} className="muted">Hali yozuv yo‘q. Keyingi kirishdan boshlab to‘ladi.</td></tr>}
         {devs.map((d) => <tr key={d.device_id}><td><b>{d.label || "Noma’lum"}</b> {d.device_id === mine && <span className="badge">shu qurilma</span>}</td><td>{d.ip_hint ?? "—"}</td><td>{d.logins}</td><td>{fmtDate(d.first_seen)}</td><td>{fmtDate(d.last_seen)}</td></tr>)}
       </tbody></table></div>
+      <h2 className="h3">🔐 Face ID / Touch ID (passkey)</h2>
+      <div className="card stack">
+        <p className="small muted">Telefon yoki Mac’ning o‘zi yuzingiz/barmoq izingizni tekshiradi — rasm hech qayerga yuborilmaydi va saqlanmaydi. Kirish sahifasida «Face ID / Touch ID bilan kirish» tugmasi chiqadi. Parol bilan kirish zaxira sifatida qoladi.</p>
+        <b className="small">Ulangan passkey qurilmalar: {keys.length}</b>
+        {keys.map((k) => <div key={k.id} className="row between small"><span>{k.label || "Qurilma"} · qo‘shilgan {fmtDate(k.created_at)}{k.last_used ? ` · oxirgi kirish ${fmtDate(k.last_used)}` : ""}</span><form action={removePasskey.bind(null, k.id)}><button className="link">o‘chirish</button></form></div>)}
+        <PasskeyAdd />
+      </div>
+
       <form action={logoutEverywhere}><button className="btn danger">Hamma qurilmadan chiqish</button></form>
     </div>
   );

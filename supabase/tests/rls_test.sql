@@ -176,3 +176,11 @@ set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 select public.t_denied('select * from public.admin_devices', 'foydalanuvchi admin qurilmalarini ko''ra olmaydi');
 reset role;
+
+-- 0014: passkey
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select public.t_denied('select * from public.admin_passkeys', 'foydalanuvchi passkey jadvalini ko''ra olmaydi');
+select public.t_denied('insert into public.admin_passkeys (id, admin_id, public_key) values (''abcdefgh1'', gen_random_uuid(), ''x'')', 'foydalanuvchi o''ziga passkey qo''sha olmaydi');
+select public.t_denied('select * from public.webauthn_challenges', 'challenge jadvali yopiq');
+reset role;

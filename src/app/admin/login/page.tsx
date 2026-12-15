@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Icon } from "@/components/ui/icons";
 import { Logo } from "@/components/ui/logo";
+import { PasskeyLogin } from "@/components/admin/passkey";
 import { login, requestReset } from "@/features/auth/actions";
 
 export default function LoginPage() {
@@ -24,6 +25,7 @@ export default function LoginPage() {
         {!reset && error && <p className="error" role="alert">{error}</p>}
         {reset && info && <p className="small" role="status">{info}</p>}
         <button className="btn primary" style={{ width: "100%" }} disabled={pending || sending}>{reset ? "Havola yuborish" : "Kirish"} <Icon name="arrow" size={16} /></button>
+        {!reset && <PasskeyLogin />}
         <Link href="/" className="small muted">Saytga qaytish</Link>
       </form>
     </main>

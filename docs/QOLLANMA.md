@@ -70,3 +70,6 @@ SQL: `0012_botstudio_subs.sql`.
 - Kino bot: egasi botga `/owner KOD` yozib ulanadi, keyin videoni (sarlavha: `kod | nom | tavsif`) botning o'ziga yuboradi — kino botda saqlanadi. Majburiy obuna kanali (`@kanal`, bot kanalda admin bo'lishi kerak). Kino ko'rishlari statistikasi.
 - Mini App: tayyor shablonlar (Do'kon / Restoran / Xizmatlar), barcha botlarda «⚡ VITRINO.UZ» belgisi.
 - Admin: `/admin/devices` — ulangan qurilmalar (login paytida yoziladi) va "hamma qurilmadan chiqish". SQL: 0012, 0013.
+
+### Face ID / Touch ID bilan admin kirishi (passkey)
+`/admin/devices` → "Shu qurilmaga Face ID / Touch ID qo'shish". Keyin `/admin/login` da "🔐 Face ID / Touch ID bilan kirish" tugmasi. Rasm saqlanmaydi — qurilma yuzni o'zi tekshiradi (WebAuthn), biometrik tasdiq majburiy. Kerak: `npm install @simplewebauthn/server@13 @simplewebauthn/browser@13`, SQL `0014_admin_passkeys.sql`. Domen o'zgarsa (masalan vitrino.uz), passkey'larni qayta qo'shish kerak.
