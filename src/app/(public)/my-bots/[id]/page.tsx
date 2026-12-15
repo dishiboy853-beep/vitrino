@@ -3,14 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LiveRefresh } from "@/components/layout/live-refresh";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { broadcastToSubs, addButton, addCatalogItem, addMovie, deleteItem, saveContent, cancelPayment, deleteMyBot, replaceToken, submitPayment, toggleRun, updateBot } from "@/features/botstudio/actions";
+import { addButton, addCatalogItem, addMovie, deleteItem, saveContent, cancelPayment, deleteMyBot, replaceToken, submitPayment, toggleRun, updateBot } from "@/features/botstudio/actions";
 import { BOT_COLS, KINDS, getConfig, miniAppUrl, type BfItem, STATUS_TEXT, UUID, enforceExpiry, fmtDate, getSettings, isLive, leftText, money, type BfBot, type BfPlan } from "@/lib/bf";
 import { getCustomer } from "@/lib/customer";
 import { count, list } from "@/lib/supabase";
 
 export const metadata: Metadata = { title: "Bot boshqaruvi", robots: { index: false } };
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
 type Pay = { id: string; plan_name: string; amount: number; status: string; reject_reason: string | null; created_at: string };
 const PAY: Record<string, string> = { pending: "⏳ Kutilmoqda", reviewing: "🔎 Tekshirilmoqda", approved: "✅ Tasdiqlandi", rejected: "❌ Rad etildi", cancelled: "Bekor qilindi" };
 
@@ -21,15 +20,12 @@ export default async function BotPage({ params, searchParams }: { params: Promis
   await enforceExpiry(c.id);
   const [bot] = await list<BfBot>(`bf_bots?select=${BOT_COLS}&id=eq.${id}&user_id=eq.${c.id}&deleted_at=is.null`, { service: true });
   if (!bot) return notFound();
-  const [items, cfg, logs, pays, plans, s, msgs, m24, m7, subs, subsBlocked] = await Promise.all([
+  const [items, cfg, logs, pays, plans, s, msgs] = await Promise.all([
     list<BfItem>(`bf_items?select=*&bot_id=eq.${id}&order=sort.asc,created_at.asc&limit=400`, { service: true }), getConfig(id),
     list<{ id: number; level: string; message: string; created_at: string }>(`bf_logs?select=id,level,message,created_at&bot_id=eq.${id}&level=neq.msg&order=created_at.desc&limit=15`, { service: true }),
     list<Pay>(`bf_payments?select=id,plan_name,amount,status,reject_reason,created_at&bot_id=eq.${id}&order=created_at.desc&limit=8`, { service: true }),
     list<BfPlan>("bf_plans?select=*&active=eq.true&order=sort.asc,price.asc", { service: true }),
     getSettings(), count(`bf_logs?select=id&bot_id=eq.${id}&level=eq.msg`, { service: true }),
-    count(`bf_logs?select=id&bot_id=eq.${id}&level=eq.msg&created_at=gte.${new Date(Date.now() - 86400_000).toISOString()}`, { service: true }),
-    count(`bf_logs?select=id&bot_id=eq.${id}&level=eq.msg&created_at=gte.${new Date(Date.now() - 7 * 86400_000).toISOString()}`, { service: true }),
-    count(`bf_subscribers?select=chat_id&bot_id=eq.${id}`, { service: true }),count(`bf_subscribers?select=chat_id&bot_id=eq.${id}&blocked=eq.true`, { service: true }),
   ]);
   const live = isLive(bot), openPay = pays.some((p) => p.status === "pending" || p.status === "reviewing");
   const end = bot.status === "trial" ? bot.trial_ends_at : bot.paid_until;
@@ -45,11 +41,7 @@ export default async function BotPage({ params, searchParams }: { params: Promis
         {bot.status === "rejected" && <p role="alert">❌ Bot rad etildi{bot.reject_reason ? `: ${bot.reject_reason}` : ""}.</p>}
         {(bot.status === "trial" || bot.status === "active") && <p><b>{bot.status === "trial" ? "Sinov" : "Obuna"}:</b> {leftText(end)} <span className="muted small">(tugash: {fmtDate(end)})</span></p>}
         {bot.status === "expired" && <p role="alert">⏰ Muddat tugadi, bot to‘xtatilgan. Davom ettirish uchun quyida tarif tanlab to‘lov qiling.</p>}
-        <div className="kpis" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))" }}>
-          <div className="kpi"><b>{m24}</b><span>Xabar (24 soat)</span></div><div className="kpi"><b>{m7}</b><span>Xabar (7 kun)</span></div>
-          <div className="kpi"><b>{msgs}</b><span>Jami xabar</span></div><div className="kpi"><b>{subs - subsBlocked}</b><span>Obunachilar</span></div>
-        </div>
-        {bot.username && <p className="small">🔗 Bot havolasi: <a className="link" href={`https://t.me/${bot.username}`} target="_blank" rel="noreferrer">t.me/{bot.username}</a> <span className="muted">— shuni mijozlaringizga yuboring</span></p>}
+        <p className="small muted">Qabul qilingan xabarlar: {msgs}</p>
         {live && <form action={toggleRun.bind(null, id)}><SubmitButton className="btn primary">{bot.running ? "⏸ To‘xtatish" : "▶ Ishga tushirish"}</SubmitButton></form>}
       </div>
 
@@ -70,12 +62,6 @@ export default async function BotPage({ params, searchParams }: { params: Promis
         </div>)}
 
       <Content id={id} kind={bot.kind} items={items} cfg={cfg} />
-
-      <div className="card stack">
-        <h2 className="h3">📣 Obunachilarga xabar</h2>
-        <p className="small muted">Botga kamida bir marta yozgan foydalanuvchilarga (eng faol 300 tagacha). Soatiga 3 martagacha. Bot ishlab turishi kerak.</p>
-        <form action={broadcastToSubs.bind(null, id)} className="stack"><textarea className="input" name="text" placeholder="E’lon matni…" maxLength={1000} required /><div className="row"><SubmitButton className="btn primary" disabled={!bot.running}>Yuborish ({subs - subsBlocked} ta)</SubmitButton><a className="btn" href={`/my-bots/${id}/export`}>⬇ Obunachilar (CSV)</a></div></form>
-      </div>
 
       <form action={updateBot.bind(null, id)} className="card stack">
         <h2 className="h3">Sozlamalar</h2>

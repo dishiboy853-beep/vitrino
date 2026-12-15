@@ -120,28 +120,70 @@ export async function saveBfSettings(form: FormData) {
   await audit(a.id, "bf_settings", "bf"); done("Sozlamalar saqlandi.");
 }
 
-// E'lon: bot egalariga sayt ichida xabarnoma (maqsadli guruh bo'yicha)
-export async function announce(form: FormData) {
+
+export async function grantDays(id: string, form: FormData) {
   const a = await requireAdmin();
-  const title = text(form, "title", 100), body = text(form, "body", 300), group = text(form, "group", 10);
-  if (title.length < 3) return done("Sarlavha yozing.", true);
-  const filter = group === "trial" ? "&status=eq.trial" : group === "active" ? "&status=eq.active" : group === "expired" ? "&status=eq.expired" : "";
-  const r = await sb(`/rest/v1/bf_bots?select=user_id&deleted_at=is.null${filter}`, { service: true });
-  const users = r.ok ? [...new Set(((await r.json()) as { user_id: string }[]).map((x) => x.user_id))] : [];
-  if (!users.length) return done("Tanlangan guruhda mijoz yo‘q.", true);
-  const res = await sb("/rest/v1/bf_notifications", { service: true, method: "POST", body: JSON.stringify(users.map((user_id) => ({ user_id, title, body, link: "/my-bots" }))) });
-  if (!res.ok) return done("Yuborilmadi.", true);
-  await audit(a.id, "bf_announce", `${group || "all"}:${users.length}`); done(`E’lon ${users.length} ta mijozga yuborildi.`);
+  const o = await load(id);
+  const days = Math.min(365, Math.max(1, Math.round(Number(text(form, "days", 4)) || 0)));
+
+  if (!o || ["pending", "rejected"].includes(o.b.status)) {
+    return done("Bot topilmadi yoki bu botga kun qo‘shib bo‘lmaydi.", true);
+  }
+  if (!o.token) return done("Bot tokeni o‘qilmadi.", true);
+
+  const r = await hookOn(o.b, o.token, o.b.webhook_secret);
+  if (!r.ok) return done("Telegram webhook ulanmagan. Bot faollashtirilmadi.", true);
+
+  const current = o.b.status === "active" && o.b.paid_until &&
+    new Date(o.b.paid_until).getTime() > Date.now()
+      ? new Date(o.b.paid_until).getTime()
+      : Date.now();
+
+  const until = new Date(current + days * 86400_000).toISOString();
+
+  await patch("bf_bots", id, {
+    status: "active",
+    running: true,
+    paid_until: until,
+    warned_at: null
+  });
+
+  await log(id, "info", `Admin bot muddatiga ${days} kun qo‘shdi`);
+  await notify(o.b.user_id, `«${o.b.name}»: muddat uzaytirildi`,
+    `Admin hisobingizga ${days} kun qo‘shdi.`, `/my-bots/${id}`);
+  await audit(a.id, "bf_grant_days", id);
+  done(`Bot muddatiga ${days} kun qo‘shildi.`);
 }
 
-// Kompensatsiya / sovg'a: to'lovsiz qo'shimcha kunlar
-export async function grantDays(id: string, form: FormData) {
-  const a = await requireAdmin(); const o = await load(id);
-  const days = Math.min(365, Math.max(1, Math.round(Number(text(form, "days", 4))) || 0));
-  if (!o || o.b.status === "pending" || o.b.status === "rejected") return done("Avval botni tasdiqlang.", true);
-  if (!o.token || !(await hookOn(o.b, o.token, o.b.webhook_secret)).ok) return done("Webhook ulanmadi.", true);
-  const base = o.b.status === "active" && o.b.paid_until && new Date(o.b.paid_until) > new Date() ? new Date(o.b.paid_until).getTime() : Date.now();
-  await patch("bf_bots", id, { status: "active", running: true, paid_until: new Date(base + days * 86400_000).toISOString(), warned_at: null });
-  await log(id, "info", `Admin ${days} kun sovg‘a qildi`); await notify(o.b.user_id, `«${o.b.name}»: +${days} kun sovg‘a 🎁`, "Admin tomonidan qo‘shildi.", `/my-bots/${id}`);
-  await audit(a.id, "bf_grant", `${id}:${days}`); done(`${days} kun qo‘shildi.`);
+export async function announce(form: FormData) {
+  const a = await requireAdmin();
+  const title = text(form, "title", 100);
+  const body = text(form, "body", 300);
+  const group = text(form, "group", 20);
+
+  if (title.length < 3) return done("E’lon sarlavhasini to‘g‘ri kiriting.", true);
+  if (!["", "trial", "active", "expired"].includes(group)) {
+    return done("E’lon guruhi noto‘g‘ri.", true);
+  }
+
+  const res = await sb(
+    "/rest/v1/bf_bots?select=user_id,status&deleted_at=is.null",
+    { service: true }
+  );
+
+  if (!res.ok) return done("Mijozlar ro‘yxatini olib bo‘lmadi.", true);
+
+  const rows = await res.json() as { user_id: string; status: string }[];
+  const users = [...new Set(
+    rows.filter((r) => !group || r.status === group).map((r) => r.user_id)
+  )];
+
+  if (!users.length) return done("Tanlangan guruhda mijoz topilmadi.", true);
+
+  await Promise.all(users.map((userId) =>
+    notify(userId, title, body, "/my-bots")
+  ));
+
+  await audit(a.id, "bf_announce", group || "all");
+  done(`E’lon ${users.length} ta mijozga yuborildi.`);
 }

@@ -22,14 +22,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   if (!(await allow(`bfhook:${id}`, 240, 60))) return NextResponse.json({ ok: true });
   const cfg: BotConfig = bot.kind === "movie" ? await getConfig(id) : {};
-  let upd: { message?: { chat?: { id?: number; type?: string }; from?: { first_name?: string; username?: string }; text?: string } };
+  let upd: { message?: { chat?: { id?: number; type?: string }; text?: string } };
   try { upd = await req.json(); } catch { return NextResponse.json({ ok: true }); }
   const chat = upd.message?.chat?.id, t = (upd.message?.text ?? "").trim().slice(0, 200);
   if (!chat || upd.message?.chat?.type !== "private" || !t) return NextResponse.json({ ok: true });
-  // Obunachini eslab qolamiz (ommaviy xabar uchun). Jadval bo'lmasa jim o'tib ketadi.
-  const from = upd.message?.from;
-  await sb("/rest/v1/bf_subscribers?on_conflict=bot_id,chat_id", { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" },
-    body: JSON.stringify({ bot_id: id, chat_id: chat, first_name: from?.first_name?.slice(0, 100) ?? null, username: from?.username?.slice(0, 64) ?? null, blocked: false, last_seen: new Date().toISOString() }) }).catch(() => null);
 
   const ir = await sb(`/rest/v1/bf_items?select=kind,code,title,body,url&bot_id=eq.${id}&order=sort.asc,created_at.asc&limit=400`, { service: true });
   const items = ir.ok ? ((await ir.json()) as Pick<BfItem, "kind" | "code" | "title" | "body" | "url">[]) : [];
