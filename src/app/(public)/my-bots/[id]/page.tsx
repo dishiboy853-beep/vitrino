@@ -3,13 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LiveRefresh } from "@/components/layout/live-refresh";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { addButton, addCatalogItem, addMovie, deleteItem, saveContent, cancelPayment, deleteMyBot, replaceToken, submitPayment, toggleRun, updateBot } from "@/features/botstudio/actions";
-import { BOT_COLS, KINDS, getConfig, miniAppUrl, type BfItem, STATUS_TEXT, UUID, enforceExpiry, fmtDate, getSettings, isLive, leftText, money, type BfBot, type BfPlan } from "@/lib/bf";
+import { applyTemplate, broadcastToSubs, addButton, addCatalogItem, addMovie, deleteItem, saveContent, cancelPayment, deleteMyBot, replaceToken, submitPayment, toggleRun, updateBot } from "@/features/botstudio/actions";
+import { ownerCode, BOT_COLS, KINDS, getConfig, miniAppUrl, type BfItem, STATUS_TEXT, UUID, enforceExpiry, fmtDate, getSettings, isLive, leftText, money, type BfBot, type BfPlan } from "@/lib/bf";
 import { getCustomer } from "@/lib/customer";
 import { count, list } from "@/lib/supabase";
 
 export const metadata: Metadata = { title: "Bot boshqaruvi", robots: { index: false } };
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 type Pay = { id: string; plan_name: string; amount: number; status: string; reject_reason: string | null; created_at: string };
 const PAY: Record<string, string> = { pending: "⏳ Kutilmoqda", reviewing: "🔎 Tekshirilmoqda", approved: "✅ Tasdiqlandi", rejected: "❌ Rad etildi", cancelled: "Bekor qilindi" };
 
@@ -20,12 +21,17 @@ export default async function BotPage({ params, searchParams }: { params: Promis
   await enforceExpiry(c.id);
   const [bot] = await list<BfBot>(`bf_bots?select=${BOT_COLS}&id=eq.${id}&user_id=eq.${c.id}&deleted_at=is.null`, { service: true });
   if (!bot) return notFound();
-  const [items, cfg, logs, pays, plans, s, msgs] = await Promise.all([
+  const [{ webhook_secret: secretOf } = { webhook_secret: "" }] = await list<{ webhook_secret: string }>(`bf_bots?select=webhook_secret&id=eq.${id}&user_id=eq.${c.id}`, { service: true });
+  const [views, items, cfg, logs, pays, plans, s, msgs, m24, m7, subs, subsBlocked] = await Promise.all([
+    bot.kind === "movie" ? list<{ message: string }>(`bf_logs?select=message&bot_id=eq.${id}&level=eq.msg&message=like.kino:*&order=created_at.desc&limit=2000`, { service: true }) : Promise.resolve([] as { message: string }[]),
     list<BfItem>(`bf_items?select=*&bot_id=eq.${id}&order=sort.asc,created_at.asc&limit=400`, { service: true }), getConfig(id),
     list<{ id: number; level: string; message: string; created_at: string }>(`bf_logs?select=id,level,message,created_at&bot_id=eq.${id}&level=neq.msg&order=created_at.desc&limit=15`, { service: true }),
     list<Pay>(`bf_payments?select=id,plan_name,amount,status,reject_reason,created_at&bot_id=eq.${id}&order=created_at.desc&limit=8`, { service: true }),
     list<BfPlan>("bf_plans?select=*&active=eq.true&order=sort.asc,price.asc", { service: true }),
-    getSettings(), count(`bf_logs?select=id&bot_id=eq.${id}&level=eq.msg`, { service: true }),
+    getSettings(), count(`bf_logs?select=id&bot_id=eq.${id}&level=eq.msg&message=eq.xabar`, { service: true }),
+    count(`bf_logs?select=id&bot_id=eq.${id}&level=eq.msg&message=eq.xabar&created_at=gte.${new Date(Date.now() - 86400_000).toISOString()}`, { service: true }),
+    count(`bf_logs?select=id&bot_id=eq.${id}&level=eq.msg&message=eq.xabar&created_at=gte.${new Date(Date.now() - 7 * 86400_000).toISOString()}`, { service: true }),
+    count(`bf_subscribers?select=chat_id&bot_id=eq.${id}`, { service: true }),count(`bf_subscribers?select=chat_id&bot_id=eq.${id}&blocked=eq.true`, { service: true }),
   ]);
   const live = isLive(bot), openPay = pays.some((p) => p.status === "pending" || p.status === "reviewing");
   const end = bot.status === "trial" ? bot.trial_ends_at : bot.paid_until;
@@ -41,7 +47,11 @@ export default async function BotPage({ params, searchParams }: { params: Promis
         {bot.status === "rejected" && <p role="alert">❌ Bot rad etildi{bot.reject_reason ? `: ${bot.reject_reason}` : ""}.</p>}
         {(bot.status === "trial" || bot.status === "active") && <p><b>{bot.status === "trial" ? "Sinov" : "Obuna"}:</b> {leftText(end)} <span className="muted small">(tugash: {fmtDate(end)})</span></p>}
         {bot.status === "expired" && <p role="alert">⏰ Muddat tugadi, bot to‘xtatilgan. Davom ettirish uchun quyida tarif tanlab to‘lov qiling.</p>}
-        <p className="small muted">Qabul qilingan xabarlar: {msgs}</p>
+        <div className="kpis" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))" }}>
+          <div className="kpi"><b>{m24}</b><span>Xabar (24 soat)</span></div><div className="kpi"><b>{m7}</b><span>Xabar (7 kun)</span></div>
+          <div className="kpi"><b>{msgs}</b><span>Jami xabar</span></div><div className="kpi"><b>{subs - subsBlocked}</b><span>Obunachilar</span></div>
+        </div>
+        {bot.username && <p className="small">🔗 Bot havolasi: <a className="link" href={`https://t.me/${bot.username}`} target="_blank" rel="noreferrer">t.me/{bot.username}</a> <span className="muted">— shuni mijozlaringizga yuboring</span></p>}
         {live && <form action={toggleRun.bind(null, id)}><SubmitButton className="btn primary">{bot.running ? "⏸ To‘xtatish" : "▶ Ishga tushirish"}</SubmitButton></form>}
       </div>
 
@@ -61,7 +71,13 @@ export default async function BotPage({ params, searchParams }: { params: Promis
               <span>{PAY[p.status]}{p.reject_reason ? ` — ${p.reject_reason}` : ""} {(p.status === "pending" || p.status === "reviewing") && <form action={cancelPayment.bind(null, id, p.id)} style={{ display: "inline" }}><button className="link">bekor qilish</button></form>}</span></div>))}
         </div>)}
 
-      <Content id={id} kind={bot.kind} items={items} cfg={cfg} />
+      <Content id={id} kind={bot.kind} items={items} cfg={cfg} views={views.map((v) => v.message.slice(5))} secret={ownerCode(secretOf)} />
+
+      <div className="card stack">
+        <h2 className="h3">📣 Obunachilarga xabar</h2>
+        <p className="small muted">Botga kamida bir marta yozgan foydalanuvchilarga (eng faol 300 tagacha). Soatiga 3 martagacha. Bot ishlab turishi kerak.</p>
+        <form action={broadcastToSubs.bind(null, id)} className="stack"><textarea className="input" name="text" placeholder="E’lon matni…" maxLength={1000} required /><div className="row"><SubmitButton className="btn primary" disabled={!bot.running}>Yuborish ({subs - subsBlocked} ta)</SubmitButton><a className="btn" href={`/my-bots/${id}/export`}>⬇ Obunachilar (CSV)</a></div></form>
+      </div>
 
       <form action={updateBot.bind(null, id)} className="card stack">
         <h2 className="h3">Sozlamalar</h2>
@@ -93,7 +109,8 @@ export default async function BotPage({ params, searchParams }: { params: Promis
   );
 }
 
-function Content({ id, kind, items, cfg }: { id: string; kind: string; items: BfItem[]; cfg: { app_title?: string; app_about?: string; app_contact?: string; not_found?: string } }) {
+function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: string; items: BfItem[]; cfg: { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number }; views: string[]; secret: string }) {
+  const top = Object.entries(views.reduce<Record<string, number>>((a, v) => ((a[v] = (a[v] ?? 0) + 1), a), {})).sort((x, y) => y[1] - x[1]).slice(0, 5);
   const of = (k: BfItem["kind"]) => items.filter((x) => x.kind === k);
   const del = (x: BfItem) => <form action={deleteItem.bind(null, id, x.id)}><button className="link small">o‘chirish</button></form>;
   return (
@@ -104,6 +121,14 @@ function Content({ id, kind, items, cfg }: { id: string; kind: string; items: Bf
       {kind === "movie" && (<>
         <h3 className="small"><b>🎬 Kinolar ({of("movie").length})</b></h3>
         <p className="small muted">Foydalanuvchi botga <b>kod</b> (yoki kino nomi) yozadi — bot kinoni yuboradi. Kinoni yuborish uchun: kinoni o‘z Telegram kanalingizga joylang, <b>botni o‘sha kanalga administrator qiling</b> va post havolasini (masalan <code>https://t.me/kanalim/12</code>) qo‘ying. Bot uni foydalanuvchiga nusxalab yuboradi. Havola qo‘ymasangiz, faqat nom va tavsif yuboriladi.</p>
+        <div className="card stack small" style={{ gap: 6 }}>
+          <b>🎥 Kinoni botning o‘ziga yuklash</b>
+          <span>1) Telegram’da botingizga <code>/owner {secret}</code> deb yozing {cfg.owner_chat ? <b>— ✅ ulangan</b> : <span className="muted">(hali ulanmagan)</span>}.</span>
+          <span>2) Kino videosini botga yuboring, sarlavhaga <code>kod | nom | tavsif</code> yozing (kod ixtiyoriy). Bot uni o‘zida saqlaydi va kod yozilganda yuboradi.</span>
+        </div>
+        <form action={saveContent.bind(null, id)} className="stack"><label className="field">🔒 Majburiy obuna kanali (ixtiyoriy)<input className="input" name="force_channel" defaultValue={cfg.force_channel ?? ""} placeholder="@kanalim" maxLength={40} /></label>
+          <p className="small muted">Botni shu kanalga <b>administrator</b> qiling. Foydalanuvchi a’zo bo‘lmasa, kino yuborilmaydi va kanalga o‘tish tugmasi chiqadi.</p><button className="btn sm" style={{ alignSelf: "start" }}>Saqlash</button></form>
+        {views.length > 0 && <div className="card stack small" style={{ gap: 4 }}><b>📊 Kino statistikasi — {views.length} ta ko‘rish (oxirgi 2000)</b>{top.map(([k, n]) => <span key={k}>{k} — {n} marta</span>)}</div>}
         <form action={addMovie.bind(null, id)} className="stack">
           <div className="row" style={{ flexWrap: "wrap" }}>
             <input className="input" name="code" placeholder="Kod (bo‘sh = avtomatik 1,2,3…)" style={{ maxWidth: 200 }} maxLength={30} />
@@ -120,6 +145,7 @@ function Content({ id, kind, items, cfg }: { id: string; kind: string; items: Bf
       {kind === "miniapp" && (<>
         <h3 className="small"><b>📱 Mini App ({of("item").length} ta mahsulot/xizmat)</b></h3>
         <p className="small muted">Botingizda chat pastida <b>«Ochish»</b> tugmasi paydo bo‘ladi va /start da «Ilovani ochish» tugmasi chiqadi. Ilova manzili: <code>{miniAppUrl(id)}</code></p>
+        {of("item").length === 0 && <div className="row small" style={{ flexWrap: "wrap" }}><b>⚡ Tayyor shablon:</b>{([["shop", "🛍 Do‘kon"], ["food", "🍽 Restoran"], ["service", "🛠 Xizmatlar"]] as const).map(([k, l]) => <form key={k} action={applyTemplate.bind(null, id, k)}><button className="btn sm">{l}</button></form>)}</div>}
         <form action={saveContent.bind(null, id)} className="stack">
           <input className="input" name="app_title" defaultValue={cfg.app_title ?? ""} placeholder="Ilova sarlavhasi" maxLength={60} />
           <textarea className="input" name="app_about" defaultValue={cfg.app_about ?? ""} placeholder="Qisqa tanishtiruv" maxLength={600} />

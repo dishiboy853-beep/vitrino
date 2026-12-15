@@ -60,3 +60,13 @@ Kerak: `npm install three && npm install -D @types/three`
 - **Mini App bot:** katalog (nom, narx, rasm, tavsif) va sarlavha/aloqa havolasi sozlanadi. Chat pastidagi «Ochish» tugmasi va /start dagi tugma ilovani Telegram ichida ochadi (`/tg/<bot-id>`).
 - **Menyu tugmalari:** istalgan bot uchun 20 tagacha tugma — bosilganda siz yozgan javob yuboriladi.
 - SQL: `0011_botstudio_content.sql`.
+
+### v15: yangi funksiyalar
+**Mijoz uchun (5):** 1) bot statistikasi (24 soat / 7 kun / jami xabar, obunachilar), 2) obunachilarga ommaviy xabar (soatiga 3 marta, 300 tagacha), 3) obunachilar CSV, 4) to'lovlar tarixi va 5) faoliyat tarixi + yutuq nishonlari + profil to'laligi; bot havolasi (t.me) ko'rsatiladi. Profil sahifasi yangilandi: bo'limlar menyusi, botlar, to'lovlar, faoliyat.
+**Admin uchun (5):** 1) botlarni qidirish/filtr, 2) bot egalariga e'lon (guruh bo'yicha), 3) xato va ogohlantirishlar jurnali, 4) oylik daromad grafigi + to'lovlar CSV, 5) sovg'a/kompensatsiya kunlar berish.
+SQL: `0012_botstudio_subs.sql`.
+
+### v16
+- Kino bot: egasi botga `/owner KOD` yozib ulanadi, keyin videoni (sarlavha: `kod | nom | tavsif`) botning o'ziga yuboradi — kino botda saqlanadi. Majburiy obuna kanali (`@kanal`, bot kanalda admin bo'lishi kerak). Kino ko'rishlari statistikasi.
+- Mini App: tayyor shablonlar (Do'kon / Restoran / Xizmatlar), barcha botlarda «⚡ VITRINO.UZ» belgisi.
+- Admin: `/admin/devices` — ulangan qurilmalar (login paytida yoziladi) va "hamma qurilmadan chiqish". SQL: 0012, 0013.

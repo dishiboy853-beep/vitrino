@@ -8,6 +8,7 @@ export default async function SecurityPage() {
   return (
     <div className="stack page">
       <h1 className="h2">Xavfsizlik</h1>
+      <p className="small"><a className="link" href="/admin/devices">📱 Ulangan qurilmalar ro‘yxati →</a></p>
       <PasswordForm />
       <section className="card table"><h2 className="h3">Audit log</h2>
         {log.length ? <table><tbody>{log.map((l) => <tr key={l.id}><td>{l.action}</td><td>{l.entity}</td><td>{l.created_at.slice(0, 16).replace("T", " ")} UTC</td></tr>)}</tbody></table> : <p className="muted small">Hozircha bo‘sh.</p>}

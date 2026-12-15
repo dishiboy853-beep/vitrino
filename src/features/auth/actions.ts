@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ACCESS, REFRESH, allow, allowStatus, clientIp, cookieOptions, getAdmin } from "@/lib/auth";
 import { isConfigured, sb } from "@/lib/supabase";
+import { recordDevice } from "@/lib/devices";
 
 export async function login(_: string, form: FormData): Promise<string> {
   if (!isConfigured()) return "Supabase sozlanmagan. .env.local faylini to‘ldiring.";
@@ -20,6 +21,7 @@ export async function login(_: string, form: FormData): Promise<string> {
     jar.delete(ACCESS); jar.delete(REFRESH);
     return "Email yoki parol noto‘g‘ri.";
   }
+  await recordDevice();
   redirect("/admin");
 }
 

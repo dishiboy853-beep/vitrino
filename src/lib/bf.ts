@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
 import { sb } from "./supabase";
 import { tg } from "./telegram";
 
-export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string };
+export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number };
 export type BfItem = { id: string; bot_id: string; kind: "button" | "movie" | "item"; code: string | null; title: string; body: string; url: string | null; price: string | null; sort: number };
 export type BfStatus = "pending" | "trial" | "active" | "expired" | "rejected";
 export type BfBot = {
@@ -58,6 +58,15 @@ export async function getConfig(botId: string): Promise<BotConfig> {
     return row?.value ?? {};
   } catch { return {}; }
 }
+
+export async function patchConfig(botId: string, patch: Partial<BotConfig>) {
+  const next = { ...(await getConfig(botId)), ...patch };
+  return sb("/rest/v1/site_settings?on_conflict=key,scope", { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: `bfc_${botId}`, scope: "published", value: next, updated_at: new Date().toISOString() }) });
+}
+// Egasini bot bilan bog'lash kodi (botga /owner KOD yoziladi)
+export const ownerCode = (secret: string) => createHash("sha256").update(`owner:${secret}`).digest("hex").slice(0, 8).toUpperCase();
+export const CHANNEL_RE = /^@[A-Za-z0-9_]{4,32}$/;
+export const WATERMARK = "⚡ VITRINO.UZ";
 
 export async function getToken(botId: string): Promise<string | null> {
   const r = await sb(`/rest/v1/bf_bots?select=token_enc&id=eq.${botId}`, { service: true });

@@ -30,6 +30,7 @@ export default async function MiniApp({ params }: { params: Promise<{ id: string
           <div><b>{x.title}</b>{x.price && <div className="pr">{x.price}</div>}{x.body && <p style={{ margin: "4px 0 0", fontSize: ".9rem" }}>{x.body}</p>}</div>
         </div>))}
       {cfg.app_contact && /^https:\/\//.test(cfg.app_contact) && <a className="c" href={cfg.app_contact} target="_blank" rel="noreferrer">Bog‘lanish</a>}
+      <p style={{ textAlign: "center", marginTop: 28, fontSize: ".75rem", opacity: .6 }}><a href="https://vitrino-nine.vercel.app" target="_blank" rel="noreferrer" style={{ color: "inherit" }}>⚡ VITRINO.UZ</a> orqali yaratilgan</p>
     </main>
   );
 }

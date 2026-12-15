@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { allow } from "@/lib/auth";
 import { getCustomer } from "@/lib/customer";
-import { BOT_COLS, KINDS, TOKEN_RE, UUID, audit, decrypt, encrypt, getSettings, hookOff, hookOn, isLive, log, newSecret, notify, enforceExpiry, type BfBot } from "@/lib/bf";
+import { CHANNEL_RE, getConfig, patchConfig, BOT_COLS, KINDS, TOKEN_RE, UUID, audit, decrypt, encrypt, getSettings, hookOff, hookOn, isLive, log, newSecret, notify, enforceExpiry, type BfBot } from "@/lib/bf";
 import { sb } from "@/lib/supabase";
 import { notifyAdmins, tg } from "@/lib/telegram";
 
@@ -201,10 +201,54 @@ export async function deleteItem(id: string, itemId: string) {
 }
 export async function saveContent(id: string, form: FormData) {
   const o = await own(id); if (!o || !KIND_OF[o.bot.kind]) return;
-  const contact = text(form, "app_contact", 200);
+  const contact = text(form, "app_contact", 200), ch = text(form, "force_channel", 40).replace(/^https?:\/\/t\.me\//, "@");
   if (contact && !HTTPS.test(contact)) return back(id, "Aloqa havolasi https:// yoki https://t.me/… bo‘lsin.", true);
-  const value = { app_title: text(form, "app_title", 60), app_about: text(form, "app_about", 600), app_contact: contact, not_found: text(form, "not_found", 300) };
-  const res = await sb("/rest/v1/site_settings?on_conflict=key,scope", { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: `bfc_${id}`, scope: "published", value, updated_at: new Date().toISOString() }) });
+  if (ch && !CHANNEL_RE.test(ch)) return back(id, "Kanal @username ko‘rinishida bo‘lsin (masalan @kanalim).", true);
+  const cur = await getConfig(id);
+  const val = (k: string, max: number) => (form.has(k) ? text(form, k, max) : undefined);
+  const patch = { app_title: val("app_title", 60), app_about: val("app_about", 600), app_contact: form.has("app_contact") ? contact : undefined, not_found: val("not_found", 300), force_channel: form.has("force_channel") ? ch : undefined };
+  const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+  const res = await patchConfig(id, { ...cur, ...clean });
   if (!res.ok) return back(id, "Saqlanmadi.", true);
   revalidatePath(`/my-bots/${id}`); revalidatePath(`/tg/${id}`); back(id, "Saqlandi ✅");
+}
+
+// Tayyor Mini App shablonlari: namunaviy qatorlar qo'shiladi, egasi o'zgartiradi yoki o'chiradi.
+const TEMPLATES: Record<string, { title: string; about: string; items: [string, string][] }> = {
+  shop: { title: "Mening do‘konim", about: "Sifatli mahsulotlar, tez yetkazib berish.", items: [["Mahsulot 1 (namuna)", "Narxini o‘zgartiring"], ["Mahsulot 2 (namuna)", "Narxini o‘zgartiring"], ["Mahsulot 3 (namuna)", "Narxini o‘zgartiring"]] },
+  food: { title: "Restoran menyusi", about: "Eng mazali taomlar. Buyurtma uchun bog‘laning.", items: [["Taom 1 (namuna)", "Tarkibini yozing"], ["Taom 2 (namuna)", "Tarkibini yozing"], ["Ichimlik (namuna)", "Hajmini yozing"]] },
+  service: { title: "Xizmatlarimiz", about: "Professional xizmatlar. Qo‘ng‘iroq qiling yoki yozing.", items: [["Xizmat 1 (namuna)", "Nima kiradi?"], ["Xizmat 2 (namuna)", "Nima kiradi?"], ["Maslahat (namuna)", "Bepul"]] },
+};
+export async function applyTemplate(id: string, key: string) {
+  const o = await own(id); const t = TEMPLATES[key]; if (!o || o.bot.kind !== "miniapp" || !t) return;
+  const has = await sb(`/rest/v1/bf_items?select=id&bot_id=eq.${id}&kind=eq.item&limit=1`, { service: true });
+  if (has.ok && ((await has.json()) as unknown[]).length) return back(id, "Katalog bo‘sh emas. Avval mavjud qatorlarni o‘chiring.", true);
+  const cur = await getConfig(id);
+  await patchConfig(id, { app_title: cur.app_title || t.title, app_about: cur.app_about || t.about });
+  await sb("/rest/v1/bf_items", { service: true, method: "POST", body: JSON.stringify(t.items.map(([title, body], i) => ({ bot_id: id, kind: "item", title, body, sort: i }))) });
+  await log(id, "info", `Shablon qo‘llandi: ${key}`);
+  revalidatePath(`/my-bots/${id}`); revalidatePath(`/tg/${id}`); back(id, "Shablon qo‘shildi — endi nomlar va narxlarni o‘zingiznikiga almashtiring.");
+}
+
+// ---------- Obunachilarga ommaviy xabar ----------
+export async function broadcastToSubs(id: string, form: FormData) {
+  const o = await own(id); if (!o) return;
+  const msg = text(form, "text", 1000);
+  if (msg.length < 2) return back(id, "Xabar matnini yozing.", true);
+  if (!o.bot.running || !isLive(o.bot) || !o.token) return back(id, "Xabar yuborish uchun bot ishlab turishi kerak.", true);
+  if (!(await allow(`bfbc:${o.c.id}`, 3, 3600))) return back(id, "Soatiga 3 martagacha ommaviy xabar yuborish mumkin.", true);
+  const r = await sb(`/rest/v1/bf_subscribers?select=chat_id&bot_id=eq.${id}&blocked=eq.false&order=last_seen.desc&limit=300`, { service: true });
+  if (!r.ok) return back(id, "Obunachilar jadvali topilmadi. 0012 SQL ishga tushirilganini tekshiring.", true);
+  const subs = (await r.json()) as { chat_id: number }[];
+  if (!subs.length) return back(id, "Hozircha obunachilar yo‘q (botga kimdir yozishi kerak).", true);
+  let sent = 0, failed = 0; const gone: number[] = [];
+  for (let i = 0; i < subs.length; i += 15) {
+    await Promise.all(subs.slice(i, i + 15).map(async (s) => {
+      const x = await tg(o.token!, "sendMessage", { chat_id: s.chat_id, text: msg, disable_web_page_preview: true });
+      if (x.ok) sent++; else { failed++; if (/blocked|deactivated|chat not found/i.test(x.description ?? "")) gone.push(s.chat_id); }
+    }));
+  }
+  if (gone.length) await sb(`/rest/v1/bf_subscribers?bot_id=eq.${id}&chat_id=in.(${gone.join(",")})`, { service: true, method: "PATCH", body: JSON.stringify({ blocked: true }) });
+  await log(id, "info", `Ommaviy xabar: ${sent} ta yetkazildi, ${failed} ta xato`);
+  revalidatePath(`/my-bots/${id}`); back(id, `Yuborildi: ${sent} ta. Yetkazilmadi: ${failed} ta.`);
 }
