@@ -499,3 +499,79 @@ footer,.footer{border-radius:32px}
 @keyframes tilt{from{rotate:-10deg}to{rotate:12deg}}
 @media(max-width:820px){.cry.c1{--rx:42cqw}.cry.c3{--rx:44cqw}.cry.c1,.cry.c2,.cry.c3{--w:18cqw}}
 @media(prefers-reduced-motion:reduce){.cry,.cry img{animation:none!important}}
+
+/* 3D kristall (WebGL) */
+.gl-host{position:absolute;inset:-4% -8%;z-index:1;opacity:var(--gl-fade,1);touch-action:pan-y;cursor:grab;transition:opacity .2s}
+.gl-host.grabbing{cursor:grabbing}
+.gl-host{-webkit-mask-image:radial-gradient(ellipse 52% 52% at 50% 50%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 52% 52% at 50% 50%,#000 62%,transparent 100%)}
+.gl-canvas{display:block;width:100%;height:100%;outline:none}
+.hero-art.gl-on>svg,.hero-art.gl-on>.cry,.hero-art.gl-on::before,.hero-art.gl-on::after,.hero-art.gl-on>.crystal-old{display:none}
+.hero-art>.float-chip,.hero-art>.signature{z-index:3}
+@media(max-width:820px){.hero-art.gl-on{min-height:340px}.gl-host{inset:-2% -4%}}
+
+/* Sharh formasi va ogohlantirishlar */
+.stars-input{border:0;margin:0;padding:0;display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}
+.stars-input input{position:absolute;opacity:0;pointer-events:none}
+.stars-input label{font-size:2rem;line-height:1;cursor:pointer;color:rgb(165 135 255/.35);transition:color .15s,transform .15s}
+.stars-input label:hover,.stars-input label:hover~label,.stars-input input:checked~label{color:#a56bff}
+.stars-input input:focus-visible+label{outline:2px solid #a56bff;border-radius:6px}
+.notice{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.notice.warn{border-color:rgb(255 170 60/.6);background:linear-gradient(135deg,rgb(255 160 40/.12),transparent)}
+.notice p{margin:4px 0}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.grid-2{grid-template-columns:1fr}}
+.badge.danger{background:rgb(255 90 90/.15);color:#ff8f8f;border-color:rgb(255 90 90/.4)}
+.chip.active{background:linear-gradient(120deg,#6d3df2,#a56bff);color:#fff;border-color:transparent}
+@media(max-width:1100px){.gl-host{inset:-2% 0}}
+
+/* ===== v9: kosmik hero sahna (referens rasmga mos: to'q binafsha + qora, yulduzlar, grid) ===== */
+.hero{--hx:50%;position:relative;isolation:isolate;overflow:hidden;border-radius:30px;margin-top:14px;padding:clamp(28px,5vw,64px) clamp(18px,4vw,56px) clamp(70px,8vw,92px);color:#fff;
+  background:
+   radial-gradient(ellipse 60% 55% at 72% 46%,rgb(112 60 240/.42),transparent 70%),
+   radial-gradient(ellipse 45% 40% at 12% 8%,rgb(90 40 200/.28),transparent 70%),
+   radial-gradient(ellipse 50% 40% at 90% 100%,rgb(140 50 220/.25),transparent 70%),
+   linear-gradient(180deg,#07030f 0%,#0d0620 55%,#05020b 100%);
+  box-shadow:0 30px 90px -30px rgb(90 50 220/.55),inset 0 0 0 1px rgb(170 140 255/.14)}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.85;
+  background-image:
+   radial-gradient(1.2px 1.2px at 8% 20%,#fff,transparent),radial-gradient(1px 1px at 22% 64%,#cdbdff,transparent),
+   radial-gradient(1.4px 1.4px at 35% 12%,#fff,transparent),radial-gradient(1px 1px at 47% 82%,#fff,transparent),
+   radial-gradient(1.2px 1.2px at 58% 30%,#d9ccff,transparent),radial-gradient(1px 1px at 66% 70%,#fff,transparent),
+   radial-gradient(1.5px 1.5px at 78% 14%,#fff,transparent),radial-gradient(1px 1px at 88% 56%,#cdbdff,transparent),
+   radial-gradient(1.2px 1.2px at 94% 88%,#fff,transparent),radial-gradient(1px 1px at 14% 90%,#fff,transparent),
+   radial-gradient(1px 1px at 41% 44%,#bfa9ff,transparent),radial-gradient(1.3px 1.3px at 72% 92%,#fff,transparent),
+   radial-gradient(1px 1px at 29% 36%,#fff,transparent),radial-gradient(1px 1px at 84% 36%,#fff,transparent);
+  animation:twinkle 5s ease-in-out infinite alternate}
+.hero::after{content:"";position:absolute;left:-10%;right:-10%;bottom:-2%;height:46%;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(rgb(160 120 255/.2) 1px,transparent 1px),linear-gradient(90deg,rgb(160 120 255/.2) 1px,transparent 1px);
+  background-size:46px 46px;transform:perspective(420px) rotateX(62deg);transform-origin:50% 100%;
+  -webkit-mask-image:linear-gradient(0deg,#000 5%,transparent 85%);mask-image:linear-gradient(0deg,#000 5%,transparent 85%);animation:gridmove 6s linear infinite}
+@keyframes twinkle{from{opacity:.55}to{opacity:1}}
+@keyframes gridmove{to{background-position:0 46px,46px 0}}
+.hero .h1{background:none;color:#fff;-webkit-text-fill-color:#fff}
+.hero .h1 .grad{background:linear-gradient(100deg,#b79cff,#e6d9ff,#c785ff,#b79cff);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+.hero .muted{color:rgb(224 214 255/.78)}
+.hero .chip{background:rgb(140 100 255/.14);border-color:rgb(175 150 255/.35);color:#e9e0ff}
+.hero .btn:not(.primary){background:rgb(255 255 255/.06);border-color:rgb(175 150 255/.35);color:#fff}
+.hero .scroll-hint{color:rgb(220 210 255/.7)}
+.hero .sparks{z-index:0}
+.orbit-label{display:none;position:absolute;left:0;top:0;z-index:4;pointer-events:none;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;font-weight:800;font-size:.84rem;letter-spacing:.03em;color:#fff;
+  border:1px solid rgb(190 165 255/.55);background:linear-gradient(135deg,rgb(120 80 255/.38),rgb(30 14 80/.55));-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  box-shadow:0 0 22px rgb(140 100 255/.55),inset 0 0 12px rgb(200 180 255/.18);will-change:transform,opacity;animation:lblglow 3.2s ease-in-out infinite alternate}
+.orbit-label.o2{animation-delay:-.8s}.orbit-label.o3{animation-delay:-1.6s}.orbit-label.o4{animation-delay:-2.4s}
+@keyframes lblglow{from{box-shadow:0 0 14px rgb(140 100 255/.4),inset 0 0 10px rgb(200 180 255/.12)}to{box-shadow:0 0 30px rgb(170 120 255/.85),inset 0 0 14px rgb(220 200 255/.28)}}
+.hero-art.gl-on>.orbit-label{display:inline-flex}
+.hero-art.gl-on>.float-chip{display:none}
+.hero-art.gl-on{overflow:visible}
+@media(max-width:600px){.orbit-label{padding:5px 10px;font-size:.72rem;gap:5px}}
+.tagline{position:absolute;left:0;right:0;bottom:clamp(18px,3vw,30px);margin:0;display:flex;align-items:center;justify-content:center;gap:16px;z-index:3;pointer-events:none;text-align:center;
+  font-size:clamp(.78rem,1.6vw,1.05rem);font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#e6dcff;text-shadow:0 0 18px rgb(150 100 255/.9)}
+.tagline i{display:block;height:1px;width:clamp(24px,9vw,110px);background:linear-gradient(90deg,transparent,rgb(200 175 255/.8))}
+.tagline i:last-child{transform:scaleX(-1)}
+@media(max-width:600px){.tagline{letter-spacing:.1em;gap:8px}.hero .scroll-hint{display:none}}
+@media(prefers-reduced-motion:reduce){.hero::before,.hero::after,.orbit-label{animation:none!important}}
+.hero{grid-template-columns:.95fr 1.05fr}
+.hero .h1{font-size:clamp(2rem,4.3vw,3.7rem)}
+@media(max-width:900px){.hero{grid-template-columns:1fr}.hero .h1{font-size:clamp(1.9rem,8vw,2.8rem)}}
+.hero .gl-host{inset:-4% -2%}
+@media(max-width:1100px){.hero .gl-host{inset:-2% 0}}

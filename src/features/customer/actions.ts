@@ -53,3 +53,36 @@ export async function sendCustomerMessage(orderId: string, _: ChatState, form: F
   revalidatePath(`/account/orders/${orderId}`);
   return { ok: true };
 }
+
+export type ReviewState = { error?: string; ok?: boolean };
+
+// Ro'yxatdan o'tgan mijoz sharh yozadi. Admin tasdiqlamaguncha saytda ko'rinmaydi.
+// Har bir mijozda bitta sharh bor: qayta yozsa yangilanadi va yana tasdiqlanadi.
+export async function submitReview(_: ReviewState, form: FormData): Promise<ReviewState> {
+  const c = await getCustomer();
+  if (!c) return { error: "Avval hisobingizga kiring." };
+  if (c.blocked) return { error: "Hisobingiz bloklangan." };
+  const rating = Number(form.get("rating"));
+  const body = String(form.get("body") ?? "").trim();
+  const role = String(form.get("role") ?? "").trim().slice(0, 60) || null;
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { error: "Bahoni tanlang (1–5 yulduz)." };
+  if (body.length < 10 || body.length > 600) return { error: "Sharh 10–600 belgi bo‘lsin." };
+  if (!(await allow(`review:${c.id}`, 5, 3600))) return { error: "Juda ko‘p urinish. Keyinroq yozing." };
+  const name = c.name.trim() || (c.email ?? "Mijoz").split("@")[0] || "Mijoz";
+  const res = await sb("/rest/v1/reviews?on_conflict=user_id", {
+    service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" },
+    body: JSON.stringify({ user_id: c.id, author_name: name.slice(0, 80), author_role: role, body, rating, is_published: false, updated_at: new Date().toISOString() }),
+  });
+  if (!res.ok) return { error: "Saqlanmadi. Administrator 0009 SQL ni ishga tushirganini tekshirsin." };
+  await sb("/rest/v1/notifications", { service: true, method: "POST", body: JSON.stringify({ title: "Yangi sharh tasdiqni kutmoqda", body: `${name}: ${"★".repeat(rating)}`, link: "/admin/reviews" }) });
+  await notifyAdmins(`⭐ Yangi sharh (${rating}/5) — ${name}: ${body.slice(0, 200)}\nTasdiqlash: admin → Sharhlar`);
+  revalidatePath("/account");
+  return { ok: true };
+}
+
+export async function markNoticeRead(id: string) {
+  const c = await getCustomer();
+  if (!c || !UUID.test(id)) return;
+  await sb(`/rest/v1/user_notices?id=eq.${id}&user_id=eq.${c.id}`, { service: true, method: "PATCH", body: JSON.stringify({ read_at: new Date().toISOString() }) });
+  revalidatePath("/account");
+}

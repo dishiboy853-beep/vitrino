@@ -28,10 +28,13 @@ export const getCustomer = cache(async (): Promise<Customer | null> => {
     const u = (await res.json()) as { id: string; email?: string; app_metadata?: { provider?: string; providers?: string[] }; user_metadata?: { full_name?: string; name?: string; avatar_url?: string; picture?: string } };
     const provider = socialProvider(u.app_metadata);
     if (!provider) return null;
-    const b = await sb(`/rest/v1/blocked_users?select=user_id&user_id=eq.${u.id}`, { service: true });
+    let b = await sb(`/rest/v1/blocked_users?select=user_id,until&user_id=eq.${u.id}`, { service: true });
+    // 0009 SQL hali ishga tushmagan bo'lsa (until ustuni yo'q) — eski usulda tekshiramiz
+    if (!b.ok) b = await sb(`/rest/v1/blocked_users?select=user_id&user_id=eq.${u.id}`, { service: true });
     // Jadval yo'q (SQL ishga tushirilmagan) bo'lsa: xavfsizlik uchun yopiq, lekin "bloklangan" deb aytilmaydi.
     const unavailable = !b.ok;
-    const blocked = unavailable || ((await b.json()) as unknown[]).length > 0;
+    // until bo'sh = doimiy blok; kelajakdagi sana = muddatli blok; o'tib ketgan sana = blok tugagan
+    const blocked = unavailable || ((await b.json()) as { until: string | null }[]).some((r) => !r.until || new Date(r.until) > new Date());
     const pic = u.user_metadata?.avatar_url ?? u.user_metadata?.picture ?? "";
     return { id: u.id, email: u.email ?? null, name: u.user_metadata?.full_name ?? u.user_metadata?.name ?? "", avatar: /^https:\/\//.test(pic) ? pic : null, provider, blocked, unavailable };
   } catch {

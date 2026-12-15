@@ -124,3 +124,19 @@ select public.t_ok((select count(*) from public.order_messages) = 1, 'server suh
 select public.t_ok(public.watch_order('XX','YY',(select id from public.telegram_bots limit 1), 5) = false, 'noto''g''ri kod bilan kuzatib bo''lmaydi');
 select public.t_ok(public.watch_order((select order_number from public.orders limit 1),'ZZ',(select id from public.telegram_bots limit 1), 5) = false, 'noto''g''ri kod 2');
 reset role;
+
+-- 0008: ogohlantirishlar, sharhlar, muddatli blok
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select public.t_denied('select * from public.user_notices', 'oddiy foydalanuvchi ogohlantirishlar jadvaliga kira olmaydi');
+select public.t_denied('insert into public.user_notices (user_id, body) values (gen_random_uuid(), ''x'')', 'oddiy foydalanuvchi ogohlantirish yoza olmaydi');
+set role anon;
+select public.t_denied('select * from public.user_notices', 'anon ogohlantirishlarni ko''ra olmaydi');
+select public.t_denied('insert into public.reviews (author_name, body, rating) values (''x'', ''y'', 5)', 'anon sharh yoza olmaydi');
+set role service_role;
+insert into public.reviews (author_name, body, rating, is_published) values ('Anon', 'Yaxshi', 5, false);
+select public.t_ok((select count(*) from public.reviews where is_published) = 0, 'sharh tasdiqsiz nashr qilinmagan');
+reset role;
+set role anon;
+select public.t_ok((select count(*) from public.reviews) = 0, 'anon tasdiqlanmagan sharhni ko''rmaydi');
+reset role;

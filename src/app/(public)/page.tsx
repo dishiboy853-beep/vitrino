@@ -4,6 +4,7 @@ import { ProjectTile, type Project, type Service } from "@/components/sections/c
 import { Testimonials, type Review } from "@/components/sections/testimonials";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { Art } from "@/components/ui/art";
+import { HeroCrystal } from "@/components/crystal/hero-crystal";
 import { HeroLogo } from "@/components/ui/logo";
 import { showcase } from "@/config/site";
 import { getHome } from "@/lib/settings";
@@ -47,12 +48,13 @@ export default async function HomePage() {
             <Link href="/contact" className="btn">Biz bilan bog‘lanish <span className="grad-icon"><Icon name="send" size={18} /></span></Link>
           </div>
         </div>
-        <div className="hero-art">
+        <HeroCrystal>
           <HeroLogo />
           {[1, 2, 3].map((n) => <span key={n} className={`cry c${n}`} aria-hidden="true"><img src={`/fx/crystal${n}.webp`} alt="" width={n === 2 ? 275 : n === 1 ? 360 : 346} height={n === 2 ? 360 : n === 1 ? 300 : 360} decoding="async" /></span>)}
           <span className="float-chip c1"><Icon name="globe" size={16} />Veb</span><span className="float-chip c2"><Icon name="phone" size={16} />Mobil</span><span className="float-chip c3"><Icon name="send" size={16} />Bot</span><span className="float-chip c4"><Icon name="ai" size={16} />AI</span>
-          <p className="signature" aria-hidden="true">VITRINO — kelajak siz bilan!</p>
-        </div>
+          <span className="orbit-label o1"><Icon name="globe" size={14} />Web</span><span className="orbit-label o2"><Icon name="phone" size={14} />Mobil</span><span className="orbit-label o3"><Icon name="send" size={14} />Bot</span><span className="orbit-label o4"><Icon name="ai" size={14} />AI</span>
+        </HeroCrystal>
+        <p className="tagline"><i aria-hidden="true" />VITRINO — kelajak siz bilan!<i aria-hidden="true" /></p>
         <div className="sparks" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i } as React.CSSProperties} />)}</div>
         <a href="#xizmatlar" className="scroll-hint"><span />Pastga<br />aylaning</a>
       </section>

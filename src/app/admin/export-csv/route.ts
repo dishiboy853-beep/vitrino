@@ -12,7 +12,16 @@ const sets: Record<string, { table: string; cols: string[] }> = {
 export async function GET(req: Request) {
   const admin = await getAdmin();
   if (!admin) return new Response("Ruxsat yo‘q", { status: 401 });
-  const set = sets[new URL(req.url).searchParams.get("t") ?? ""];
+  const t = new URL(req.url).searchParams.get("t") ?? "";
+  if (t === "users") {
+    const res = await sb("/auth/v1/admin/users?per_page=200", { service: true });
+    if (!res.ok) return new Response("Eksport bajarilmadi", { status: 502 });
+    const us = ((await res.json()) as { users: { id: string; email?: string; created_at: string; last_sign_in_at?: string; app_metadata?: { provider?: string; providers?: string[] }; user_metadata?: { full_name?: string; name?: string } }[] }).users
+      .filter((u) => [u.app_metadata?.provider, ...(u.app_metadata?.providers ?? [])].some((p) => p === "google" || p === "apple"));
+    const rowsU = us.map((u) => ({ name: u.user_metadata?.full_name ?? u.user_metadata?.name ?? "", email: u.email ?? "", provider: (u.app_metadata?.providers ?? [u.app_metadata?.provider]).join(" "), created_at: u.created_at, last_sign_in_at: u.last_sign_in_at ?? "" }));
+    return new Response(toCsv(rowsU, ["name", "email", "provider", "created_at", "last_sign_in_at"]), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="vitrino-users-${new Date().toISOString().slice(0, 10)}.csv"`, "Cache-Control": "no-store" } });
+  }
+  const set = sets[t];
   if (!set) return new Response("Noto‘g‘ri so‘rov", { status: 400 });
   const rows: Record<string, unknown>[] = [];
   for (let offset = 0; ; offset += 1000) {

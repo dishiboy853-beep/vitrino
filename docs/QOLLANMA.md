@@ -30,3 +30,15 @@ Xato bo'lsa: Vercel redeploy qilinganini va 0006 SQL ishlaganini tekshiring.
 2. Admin → **Sayt musiqasi** → MP3/M4A yuklang (yoki https havola) → "Musiqani yoqish" → Saqlash.
 3. Sozlamalar: nom, ovoz, boshlanish rejimi (mijozning birinchi bosishida / faqat tugma), takrorlash, yumshoq kirish, pleyer joyi.
 Brauzer ovozli avtoplayni taqiqlaydi, shuning uchun musiqa birinchi bosishda boshlanadi. Mijoz o'chirsa, eslab qolinadi.
+
+---
+
+## Yangi: sharhlar, foydalanuvchilarni boshqarish, 3D kristall (v11)
+
+**Sharh:** ro'yhatdan o'tgan mijoz `/account` sahifasida "Sharh qoldiring ★" formasi orqali 1–5 yulduz va matn yozadi (har bir foydalanuvchi bitta sharh). Sharh admin tasdiqlamaguncha saytda ko'rinmaydi.
+
+**Admin → Foydalanuvchilar:** filtr (hammasi / faol / bloklangan / buyurtmali / yangi), qidiruv, CSV eksport, "Barchasini blokdan chiqarish", muddatli bloklash (1/7/30 kun yoki doimiy), `Profil` sahifasi: ogohlantirish yuborish (mijoz hisobida ko'rinadi), sharhni tasdiqlash/yashirish/o'chirish, buyurtmalar ro'yxati, hisobni o'chirish (email yozib tasdiqlanadi).
+SQL: `supabase/migrations/0009_users_reviews.sql` ni Supabase SQL Editor'da ishga tushiring.
+
+**3D kristall (bosh sahifa):** sichqoncha/barmoq bilan buring, bosing — puls, ikki marta bosing — transformatsiya (3-sidan easter egg). Sifatni majburlash: `?gl=high|medium|low`. Web/Mobil/Bot/AI yozuvlari orbita bilan birga aylanadi. WebGL yo'q yoki "kamroq harakat" yoqilgan bo'lsa yengil variant ko'rinadi.
+Kerak: `npm install three && npm install -D @types/three`
