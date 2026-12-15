@@ -53,3 +53,10 @@ Kerak: `npm install three && npm install -D @types/three`
 - Admin: tariflar (CRUD), sinov soati, bot limiti, to'lov rekvizitlari, sinovni uzaytirish, bot to'xtatish/ishga tushirish/o'chirish, daromad va "sinovdan to'lovga" ko'rsatkichi.
 - Himoya: har bir bot o'z maxfiy kaliti bilan webhook qiladi; bir Telegram bot faqat bir marta sinov oladi (o'chirilsa ham); jadvallar RLS bilan yopiq; mijoz botni o'zi faollashtira olmaydi.
 - Kerak: Supabase'da `0010_botstudio.sql`. Ixtiyoriy: Vercel env `BF_ENCRYPTION_KEY` (uzun tasodifiy matn). Hozircha bot: /start salomlashuv va avtomatik javob bilan ishlaydi.
+
+### Bot mazmuni (v14): kino bot, Mini App bot, tugmalar
+- Bot turlari: **Kino bot**, **Mini App bot**, savdo/do'kon va boshqalar. `/my-bots/<bot>` sahifasida **Bot mazmuni va sozlash** bo'limi bor — sinov paytida ham, tasdiqdan oldin ham sozlash mumkin.
+- **Kino bot:** kino kanalingizga joylang → botni o'sha kanalga administrator qiling → post havolasini (`https://t.me/kanal/12`) kino bilan birga qo'shing. Foydalanuvchi kod yoki nom yozsa, bot kinoni nusxalab yuboradi. `/list` — ro'yxat.
+- **Mini App bot:** katalog (nom, narx, rasm, tavsif) va sarlavha/aloqa havolasi sozlanadi. Chat pastidagi «Ochish» tugmasi va /start dagi tugma ilovani Telegram ichida ochadi (`/tg/<bot-id>`).
+- **Menyu tugmalari:** istalgan bot uchun 20 tagacha tugma — bosilganda siz yozgan javob yuboriladi.
+- SQL: `0011_botstudio_content.sql`.

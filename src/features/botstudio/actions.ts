@@ -148,3 +148,63 @@ export async function readNotices() {
   revalidatePath("/my-bots");
 }
 export async function refreshBots() { const c = await getCustomer(); if (c) await enforceExpiry(c.id); }
+
+// ---------- Bot mazmuni: tugmalar, kinolar, Mini App katalogi ----------
+const HTTPS = /^https:\/\/[^\s<>"']{4,480}$/;
+const LIMITS = { button: 20, movie: 300, item: 60 } as const;
+const KIND_OF: Record<string, "movie" | "item" | undefined> = { movie: "movie", miniapp: "item" };
+
+async function addRow(id: string, kind: "button" | "movie" | "item", row: Record<string, unknown>, msg: string) {
+  const r = await sb(`/rest/v1/bf_items?select=id&bot_id=eq.${id}&kind=eq.${kind}`, { service: true });
+  if (!r.ok) return back(id, "Saqlab bo‘lmadi. 0011 SQL ishga tushirilganini tekshiring.", true);
+  if (((await r.json()) as unknown[]).length >= LIMITS[kind]) return back(id, `Ko‘pi bilan ${LIMITS[kind]} ta qo‘shish mumkin.`, true);
+  const ins = await sb("/rest/v1/bf_items", { service: true, method: "POST", body: JSON.stringify({ bot_id: id, kind, ...row }) });
+  if (ins.status === 409) return back(id, "Bu kod allaqachon band. Boshqa kod yozing.", true);
+  if (!ins.ok) return back(id, "Saqlanmadi. 0011 SQL ishga tushirilganini tekshiring.", true);
+  await log(id, "info", msg); revalidatePath(`/my-bots/${id}`); return back(id, "Saqlandi ✅");
+}
+
+export async function addButton(id: string, form: FormData) {
+  const o = await own(id); if (!o) return;
+  if (!(await allow(`bfitem:${o.c.id}`, 60, 600))) return back(id, "Juda ko‘p urinish.", true);
+  const title = text(form, "title", 30), body = text(form, "body", 1000);
+  if (!title || !body) return back(id, "Tugma nomi va javob matnini yozing.", true);
+  return addRow(id, "button", { title, body }, `Tugma qo‘shildi: ${title}`);
+}
+export async function addMovie(id: string, form: FormData) {
+  const o = await own(id); if (!o || o.bot.kind !== "movie") return;
+  if (!(await allow(`bfitem:${o.c.id}`, 60, 600))) return back(id, "Juda ko‘p urinish.", true);
+  const title = text(form, "title", 80), body = text(form, "body", 500), url = text(form, "url", 480);
+  let code = text(form, "code", 30).replace(/^#/, "");
+  if (!title) return back(id, "Kino nomini yozing.", true);
+  if (code && !/^[A-Za-z0-9_-]{1,30}$/.test(code)) return back(id, "Kod faqat harf, raqam, - va _ dan iborat bo‘lsin.", true);
+  if (url && !HTTPS.test(url)) return back(id, "Havola https:// bilan boshlansin (masalan https://t.me/kanal/123).", true);
+  if (!code) {
+    const r = await sb(`/rest/v1/bf_items?select=code&bot_id=eq.${id}&kind=eq.movie`, { service: true });
+    const nums = r.ok ? ((await r.json()) as { code: string | null }[]).map((x) => Number(x.code)).filter(Number.isFinite) : [];
+    code = String((nums.length ? Math.max(...nums) : 0) + 1);
+  }
+  return addRow(id, "movie", { code, title, body, url: url || null }, `Kino qo‘shildi: ${title}`);
+}
+export async function addCatalogItem(id: string, form: FormData) {
+  const o = await own(id); if (!o || o.bot.kind !== "miniapp") return;
+  if (!(await allow(`bfitem:${o.c.id}`, 60, 600))) return back(id, "Juda ko‘p urinish.", true);
+  const title = text(form, "title", 80), body = text(form, "body", 500), price = text(form, "price", 40), url = text(form, "url", 480);
+  if (!title) return back(id, "Nomini yozing.", true);
+  if (url && !HTTPS.test(url)) return back(id, "Rasm havolasi https:// bilan boshlansin.", true);
+  return addRow(id, "item", { title, body, price: price || null, url: url || null }, `Katalogga qo‘shildi: ${title}`);
+}
+export async function deleteItem(id: string, itemId: string) {
+  const o = await own(id); if (!o || !UUID.test(itemId)) return;
+  await sb(`/rest/v1/bf_items?id=eq.${itemId}&bot_id=eq.${id}`, { service: true, method: "DELETE" });
+  revalidatePath(`/my-bots/${id}`); back(id, "O‘chirildi.");
+}
+export async function saveContent(id: string, form: FormData) {
+  const o = await own(id); if (!o || !KIND_OF[o.bot.kind]) return;
+  const contact = text(form, "app_contact", 200);
+  if (contact && !HTTPS.test(contact)) return back(id, "Aloqa havolasi https:// yoki https://t.me/… bo‘lsin.", true);
+  const value = { app_title: text(form, "app_title", 60), app_about: text(form, "app_about", 600), app_contact: contact, not_found: text(form, "not_found", 300) };
+  const res = await sb("/rest/v1/site_settings?on_conflict=key,scope", { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: `bfc_${id}`, scope: "published", value, updated_at: new Date().toISOString() }) });
+  if (!res.ok) return back(id, "Saqlanmadi.", true);
+  revalidatePath(`/my-bots/${id}`); revalidatePath(`/tg/${id}`); back(id, "Saqlandi ✅");
+}

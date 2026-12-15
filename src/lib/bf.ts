@@ -3,6 +3,8 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
 import { sb } from "./supabase";
 import { tg } from "./telegram";
 
+export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string };
+export type BfItem = { id: string; bot_id: string; kind: "button" | "movie" | "item"; code: string | null; title: string; body: string; url: string | null; price: string | null; sort: number };
 export type BfStatus = "pending" | "trial" | "active" | "expired" | "rejected";
 export type BfBot = {
   id: string; user_id: string; name: string; kind: string; description: string; username: string | null; status: BfStatus; running: boolean;
@@ -14,6 +16,7 @@ export type BfSettings = { trial_hours: number; max_bots: number; pay_info: stri
 export const BF_DEFAULTS: BfSettings = { trial_hours: 24, max_bots: 3, pay_info: "" };
 
 export const KINDS: Record<string, string> = {
+  movie: "Kino bot", miniapp: "Mini App bot (Telegram ilovasi)",
   sales: "Savdo boti", shop: "Internet do‘kon boti", orders: "Buyurtma qabul qilish boti", payment: "To‘lov boti",
   support: "Mijozlar bilan aloqa boti", auto: "Avtomatlashtirilgan xizmat boti", ai: "AI chatbot", personal: "Shaxsiy bot", other: "Boshqa turdagi bot",
 };
@@ -48,6 +51,14 @@ export async function getSettings(): Promise<BfSettings> {
 }
 const clamp = (n: unknown, a: number, b: number, d: number) => { const x = Number(n); return Number.isFinite(x) ? Math.min(b, Math.max(a, Math.round(x))) : d; };
 
+export async function getConfig(botId: string): Promise<BotConfig> {
+  try {
+    const r = await sb(`/rest/v1/site_settings?select=value&key=eq.bfc_${botId}&scope=eq.published`, { service: true });
+    const [row] = r.ok ? ((await r.json()) as { value: BotConfig }[]) : [];
+    return row?.value ?? {};
+  } catch { return {}; }
+}
+
 export async function getToken(botId: string): Promise<string | null> {
   const r = await sb(`/rest/v1/bf_bots?select=token_enc&id=eq.${botId}`, { service: true });
   const [row] = r.ok ? ((await r.json()) as { token_enc: string }[]) : [];
@@ -66,10 +77,14 @@ export async function audit(actor: string | null, action: string, entityId: stri
 
 // --- Haqiqiy Telegram webhook: faqat shu orqali "ishlayotgan" bot hisoblanadi
 const hookUrl = (id: string) => `${(process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "")}/api/bf/${id}`;
-export async function hookOn(bot: { id: string }, token: string, secret: string) {
-  return tg(token, "setWebhook", { url: hookUrl(bot.id), secret_token: secret, allowed_updates: ["message"], drop_pending_updates: true });
+export const miniAppUrl = (id: string) => `${(process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "")}/tg/${id}`;
+export async function hookOn(bot: { id: string; kind?: string }, token: string, secret: string) {
+  const r = await tg(token, "setWebhook", { url: hookUrl(bot.id), secret_token: secret, allowed_updates: ["message"], drop_pending_updates: true });
+  // Mini App bot: chat pastidagi menyu tugmasi ilovani ochadi
+  if (r.ok && bot.kind === "miniapp") await tg(token, "setChatMenuButton", { menu_button: { type: "web_app", text: "Ochish", web_app: { url: miniAppUrl(bot.id) } } });
+  return r;
 }
-export const hookOff = (token: string) => tg(token, "deleteWebhook", { drop_pending_updates: true });
+export const hookOff = async (token: string) => { const r = await tg(token, "deleteWebhook", { drop_pending_updates: true }); await tg(token, "setChatMenuButton", { menu_button: { type: "default" } }); return r; };
 
 export const isLive = (b: Pick<BfBot, "status" | "trial_ends_at" | "paid_until" | "deleted_at">, now = Date.now()) =>
   !b.deleted_at && ((b.status === "trial" && !!b.trial_ends_at && new Date(b.trial_ends_at).getTime() > now) || (b.status === "active" && !!b.paid_until && new Date(b.paid_until).getTime() > now));

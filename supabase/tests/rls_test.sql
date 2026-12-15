@@ -155,3 +155,10 @@ set role service_role;
 insert into public.bf_plans (name, price, days) values ('Oylik', 99000, 30);
 select public.t_ok((select count(*) from public.bf_plans) = 1, 'server tarif yozadi');
 reset role;
+
+-- 0011: bot mazmuni
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+select public.t_denied('select * from public.bf_items', 'foydalanuvchi bf_items ga to''g''ridan-to''g''ri kira olmaydi');
+select public.t_denied('insert into public.bf_items (bot_id, kind, title) values (gen_random_uuid(), ''movie'', ''x'')', 'foydalanuvchi bf_items ga yoza olmaydi');
+reset role;

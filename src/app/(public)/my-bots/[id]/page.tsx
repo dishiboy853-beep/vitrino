@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LiveRefresh } from "@/components/layout/live-refresh";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { cancelPayment, deleteMyBot, replaceToken, submitPayment, toggleRun, updateBot } from "@/features/botstudio/actions";
-import { BOT_COLS, KINDS, STATUS_TEXT, UUID, enforceExpiry, fmtDate, getSettings, isLive, leftText, money, type BfBot, type BfPlan } from "@/lib/bf";
+import { addButton, addCatalogItem, addMovie, deleteItem, saveContent, cancelPayment, deleteMyBot, replaceToken, submitPayment, toggleRun, updateBot } from "@/features/botstudio/actions";
+import { BOT_COLS, KINDS, getConfig, miniAppUrl, type BfItem, STATUS_TEXT, UUID, enforceExpiry, fmtDate, getSettings, isLive, leftText, money, type BfBot, type BfPlan } from "@/lib/bf";
 import { getCustomer } from "@/lib/customer";
 import { count, list } from "@/lib/supabase";
 
@@ -20,7 +20,8 @@ export default async function BotPage({ params, searchParams }: { params: Promis
   await enforceExpiry(c.id);
   const [bot] = await list<BfBot>(`bf_bots?select=${BOT_COLS}&id=eq.${id}&user_id=eq.${c.id}&deleted_at=is.null`, { service: true });
   if (!bot) return notFound();
-  const [logs, pays, plans, s, msgs] = await Promise.all([
+  const [items, cfg, logs, pays, plans, s, msgs] = await Promise.all([
+    list<BfItem>(`bf_items?select=*&bot_id=eq.${id}&order=sort.asc,created_at.asc&limit=400`, { service: true }), getConfig(id),
     list<{ id: number; level: string; message: string; created_at: string }>(`bf_logs?select=id,level,message,created_at&bot_id=eq.${id}&level=neq.msg&order=created_at.desc&limit=15`, { service: true }),
     list<Pay>(`bf_payments?select=id,plan_name,amount,status,reject_reason,created_at&bot_id=eq.${id}&order=created_at.desc&limit=8`, { service: true }),
     list<BfPlan>("bf_plans?select=*&active=eq.true&order=sort.asc,price.asc", { service: true }),
@@ -60,6 +61,8 @@ export default async function BotPage({ params, searchParams }: { params: Promis
               <span>{PAY[p.status]}{p.reject_reason ? ` — ${p.reject_reason}` : ""} {(p.status === "pending" || p.status === "reviewing") && <form action={cancelPayment.bind(null, id, p.id)} style={{ display: "inline" }}><button className="link">bekor qilish</button></form>}</span></div>))}
         </div>)}
 
+      <Content id={id} kind={bot.kind} items={items} cfg={cfg} />
+
       <form action={updateBot.bind(null, id)} className="card stack">
         <h2 className="h3">Sozlamalar</h2>
         <label className="field">Nomi<input className="input" name="name" defaultValue={bot.name} maxLength={60} required /></label>
@@ -87,5 +90,59 @@ export default async function BotPage({ params, searchParams }: { params: Promis
         <SubmitButton className="btn danger">O‘chirish</SubmitButton>
       </form>
     </section>
+  );
+}
+
+function Content({ id, kind, items, cfg }: { id: string; kind: string; items: BfItem[]; cfg: { app_title?: string; app_about?: string; app_contact?: string; not_found?: string } }) {
+  const of = (k: BfItem["kind"]) => items.filter((x) => x.kind === k);
+  const del = (x: BfItem) => <form action={deleteItem.bind(null, id, x.id)}><button className="link small">o‘chirish</button></form>;
+  return (
+    <div className="card stack">
+      <h2 className="h3">Bot mazmuni va sozlash</h2>
+      <p className="small muted">Sinov paytida ham, tasdiqdan oldin ham sozlashingiz mumkin. O‘zgarishlar bot ishlayotgan bo‘lsa darhol kuchga kiradi.</p>
+
+      {kind === "movie" && (<>
+        <h3 className="small"><b>🎬 Kinolar ({of("movie").length})</b></h3>
+        <p className="small muted">Foydalanuvchi botga <b>kod</b> (yoki kino nomi) yozadi — bot kinoni yuboradi. Kinoni yuborish uchun: kinoni o‘z Telegram kanalingizga joylang, <b>botni o‘sha kanalga administrator qiling</b> va post havolasini (masalan <code>https://t.me/kanalim/12</code>) qo‘ying. Bot uni foydalanuvchiga nusxalab yuboradi. Havola qo‘ymasangiz, faqat nom va tavsif yuboriladi.</p>
+        <form action={addMovie.bind(null, id)} className="stack">
+          <div className="row" style={{ flexWrap: "wrap" }}>
+            <input className="input" name="code" placeholder="Kod (bo‘sh = avtomatik 1,2,3…)" style={{ maxWidth: 200 }} maxLength={30} />
+            <input className="input" name="title" placeholder="Kino nomi" required maxLength={80} style={{ flex: 1, minWidth: 160 }} />
+          </div>
+          <input className="input" name="url" placeholder="Kanal posti havolasi: https://t.me/kanalim/12" maxLength={480} />
+          <textarea className="input" name="body" placeholder="Qisqa tavsif (ixtiyoriy)" maxLength={500} />
+          <button className="btn primary" style={{ alignSelf: "start" }}>+ Kino qo‘shish</button>
+        </form>
+        {of("movie").map((x) => <div key={x.id} className="row between small"><span><b>{x.code}</b> — {x.title}{x.url ? " 🔗" : ""}</span>{del(x)}</div>)}
+        <form action={saveContent.bind(null, id)} className="stack"><label className="field">Kino topilmaganda javob<input className="input" name="not_found" defaultValue={cfg.not_found ?? ""} maxLength={300} placeholder="Bunday kino topilmadi. Kodni tekshiring." /></label><button className="btn sm" style={{ alignSelf: "start" }}>Saqlash</button></form>
+      </>)}
+
+      {kind === "miniapp" && (<>
+        <h3 className="small"><b>📱 Mini App ({of("item").length} ta mahsulot/xizmat)</b></h3>
+        <p className="small muted">Botingizda chat pastida <b>«Ochish»</b> tugmasi paydo bo‘ladi va /start da «Ilovani ochish» tugmasi chiqadi. Ilova manzili: <code>{miniAppUrl(id)}</code></p>
+        <form action={saveContent.bind(null, id)} className="stack">
+          <input className="input" name="app_title" defaultValue={cfg.app_title ?? ""} placeholder="Ilova sarlavhasi" maxLength={60} />
+          <textarea className="input" name="app_about" defaultValue={cfg.app_about ?? ""} placeholder="Qisqa tanishtiruv" maxLength={600} />
+          <input className="input" name="app_contact" defaultValue={cfg.app_contact ?? ""} placeholder="«Bog‘lanish» havolasi: https://t.me/username" maxLength={200} />
+          <button className="btn sm" style={{ alignSelf: "start" }}>Saqlash</button>
+        </form>
+        <form action={addCatalogItem.bind(null, id)} className="stack">
+          <div className="row" style={{ flexWrap: "wrap" }}><input className="input" name="title" placeholder="Nomi" required maxLength={80} style={{ flex: 1, minWidth: 160 }} /><input className="input" name="price" placeholder="Narx (masalan 50 000 so‘m)" maxLength={40} style={{ maxWidth: 220 }} /></div>
+          <input className="input" name="url" placeholder="Rasm havolasi (https://…, ixtiyoriy)" maxLength={480} />
+          <textarea className="input" name="body" placeholder="Tavsif (ixtiyoriy)" maxLength={500} />
+          <button className="btn primary" style={{ alignSelf: "start" }}>+ Katalogga qo‘shish</button>
+        </form>
+        {of("item").map((x) => <div key={x.id} className="row between small"><span><b>{x.title}</b>{x.price ? ` — ${x.price}` : ""}</span>{del(x)}</div>)}
+      </>)}
+
+      <h3 className="small"><b>⌨️ Menyu tugmalari ({of("button").length}/20)</b></h3>
+      <p className="small muted">Bot chatida tugma sifatida chiqadi. Foydalanuvchi bossa, siz yozgan javob yuboriladi (narxlar, manzil, aloqa va h.k.).</p>
+      <form action={addButton.bind(null, id)} className="stack">
+        <input className="input" name="title" placeholder="Tugma nomi (masalan: 📍 Manzil)" required maxLength={30} />
+        <textarea className="input" name="body" placeholder="Bosilganda yuboriladigan javob" required maxLength={1000} />
+        <button className="btn" style={{ alignSelf: "start" }}>+ Tugma qo‘shish</button>
+      </form>
+      {of("button").map((x) => <div key={x.id} className="row between small"><span><b>{x.title}</b> → {x.body.slice(0, 50)}{x.body.length > 50 ? "…" : ""}</span>{del(x)}</div>)}
+    </div>
   );
 }
