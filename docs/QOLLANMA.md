@@ -76,3 +76,9 @@ SQL: `0012_botstudio_subs.sql`.
 
 ### Reklama bannerlari
 Admin → `/admin/banners` (bosh sahifadagi havola) → **+ Qo'shish**: joylashuv (eng tepa chiziq / bosh sahifa / loyiha-xizmat sahifalari / barcha sahifalar pasti), rasm (1200×300), matn, havola (https), boshlanish-tugash vaqti, "Yoqilgan". Ko'rishlar va bosishlar haqiqiy sanaladi (ro'yxat pastidagi statistika). SQL: `0015_ads.sql`.
+
+## Kino bot: 2 rejim
+- **Menyu tugmalari rejimi**: botda "🎬 Kinolar ro‘yxati", "ℹ️ Qanday ishlaydi" va egasi qo‘shgan tugmalar; foydalanuvchi kino kodini yozadi.
+- **Mini App rejimi**: bot menyusidagi tugma Mini App'ni ochadi (`/tg/<bot-id>`), qidiruv + kinolar ro‘yxati, "▶ Ko‘rish" tugmasi botga `/start k<kod>` yuboradi.
+- Ikkala rejimda ham majburiy obuna (kanalga a‘zolik) tekshiriladi; bot kanalda admin bo‘lishi shart.
+- Watermark: "⚡ VITRINO.UZ orqali yaratilgan". Rejim: Mening botlarim → bot → Kino bo‘limi.

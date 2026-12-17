@@ -109,7 +109,7 @@ export default async function BotPage({ params, searchParams }: { params: Promis
   );
 }
 
-function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: string; items: BfItem[]; cfg: { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number }; views: string[]; secret: string }) {
+function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: string; items: BfItem[]; cfg: { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: string }; views: string[]; secret: string }) {
   const top = Object.entries(views.reduce<Record<string, number>>((a, v) => ((a[v] = (a[v] ?? 0) + 1), a), {})).sort((x, y) => y[1] - x[1]).slice(0, 5);
   const of = (k: BfItem["kind"]) => items.filter((x) => x.kind === k);
   const del = (x: BfItem) => <form action={deleteItem.bind(null, id, x.id)}><button className="link small">o‘chirish</button></form>;
@@ -121,6 +121,19 @@ function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: st
       {kind === "movie" && (<>
         <h3 className="small"><b>🎬 Kinolar ({of("movie").length})</b></h3>
         <p className="small muted">Foydalanuvchi botga <b>kod</b> (yoki kino nomi) yozadi — bot kinoni yuboradi. Kinoni yuborish uchun: kinoni o‘z Telegram kanalingizga joylang, <b>botni o‘sha kanalga administrator qiling</b> va post havolasini (masalan <code>https://t.me/kanalim/12</code>) qo‘ying. Bot uni foydalanuvchiga nusxalab yuboradi. Havola qo‘ymasangiz, faqat nom va tavsif yuboriladi.</p>
+        <div className="card stack small" style={{ gap: 4 }}>
+          <b>✅ Tayyorlik</b>
+          <span>{cfg.owner_chat ? "✅" : "⬜"} Egasi ulangan (/owner)</span><span>{of("movie").length ? "✅" : "⬜"} Kamida 1 kino qo‘shilgan ({of("movie").length})</span>
+          <span>{cfg.force_channel ? "✅" : "⬜"} Majburiy obuna kanali (ixtiyoriy)</span><span>{cfg.movie_mode ? "✅" : "⬜"} Ish rejimi tanlangan</span>
+        </div>
+        <form action={saveContent.bind(null, id)} className="stack">
+          <label className="field">Bot ish rejimi
+            <select className="input" name="movie_mode" defaultValue={cfg.movie_mode ?? "menu"}>
+              <option value="menu">⌨️ Menyu tugmalari — kod yoki nom yoziladi, tugmalar chiqadi</option>
+              <option value="miniapp">📱 Mini App — Telegram ichida ochiladigan kinolar katalogi (qidiruv bilan)</option>
+            </select></label>
+          <p className="small muted">Ikkala rejimda ham kod bilan kino chiqadi va majburiy obuna ishlaydi. Mini App VITRINO tizimida ochiladi va «⚡ VITRINO.UZ» belgisi chiqadi.</p>
+          <button className="btn sm" style={{ alignSelf: "start" }}>Rejimni saqlash</button></form>
         <div className="card stack small" style={{ gap: 6 }}>
           <b>🎥 Kinoni botning o‘ziga yuklash</b>
           <span>1) Telegram’da botingizga <code>/owner {secret}</code> deb yozing {cfg.owner_chat ? <b>— ✅ ulangan</b> : <span className="muted">(hali ulanmagan)</span>}.</span>

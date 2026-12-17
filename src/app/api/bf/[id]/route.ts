@@ -7,6 +7,11 @@ import { tg } from "@/lib/telegram";
 export const dynamic = "force-dynamic";
 
 // Mijoz botlari uchun haqiqiy Telegram webhook. Har bir bot o'z maxfiy kaliti bilan tekshiriladi.
+const listText = (items: { kind: string; code: string | null; title: string }[]) => {
+  const movies = items.filter((x) => x.kind === "movie");
+  return movies.length ? "🎬 Kinolar (kodini yuboring):\n" + movies.slice(0, 60).map((m) => `${m.code ?? "•"} — ${m.title}`).join("\n") : "Hozircha kinolar qo‘shilmagan.";
+};
+
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return new NextResponse(null, { status: 404 });
@@ -35,7 +40,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const ir = await sb(`/rest/v1/bf_items?select=kind,code,title,body,url&bot_id=eq.${id}&order=sort.asc,created_at.asc&limit=400`, { service: true });
   const items = ir.ok ? ((await ir.json()) as Pick<BfItem, "kind" | "code" | "title" | "body" | "url">[]) : [];
-  const buttons = items.filter((x) => x.kind === "button");
+  const isMovie = bot.kind === "movie", miniMode = isMovie && cfg.movie_mode === "miniapp";
+  const own = items.filter((x) => x.kind === "button");
+  // Kino botda tayyor tugmalar: ro'yxat va yordam (Mini App rejimida ilova tugmasi ham)
+  const builtin = isMovie ? [{ kind: "button", code: null, title: "🎬 Kinolar ro‘yxati", body: "", url: null }, { kind: "button", code: null, title: "ℹ️ Qanday ishlaydi", body: "Kino kodini yuboring (masalan 12) yoki nomini yozing — bot kinoni yuboradi.", url: null }] : [];
+  const buttons = [...builtin, ...own] as typeof own;
   const rows: { text: string }[][] = [];
   buttons.forEach((b, i) => { if (i % 2 === 0) rows.push([]); rows[rows.length - 1].push({ text: b.title }); });
   const keyboard = rows.length ? { keyboard: rows, resize_keyboard: true } : undefined;
@@ -43,7 +52,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const res = await tg(token, "sendMessage", { chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true, ...(markup ? { reply_markup: markup } : keyboard ? { reply_markup: keyboard } : {}) });
     await log(id, res.ok ? "msg" : "error", res.ok ? "xabar" : "Javob yuborilmadi");
   };
-  const appBtn = bot.kind === "miniapp" ? { inline_keyboard: [[{ text: "📱 Ilovani ochish", web_app: { url: miniAppUrl(id) } }]] } : undefined;
+  const appBtn = bot.kind === "miniapp" || miniMode ? { inline_keyboard: [[{ text: "📱 Ilovani ochish", web_app: { url: miniAppUrl(id) } }]] } : undefined;
   const lower = t.toLowerCase();
 
   // Egasini ulash: botga /owner KOD (kod bot sahifasida ko'rinadi). Keyin egasi video yuborsa, kino botda saqlanadi.
@@ -67,18 +76,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   if (!t) return NextResponse.json({ ok: true });
 
-  if (/^\/start(\s|@|$)/i.test(t)) { await say(`${bot.welcome}\n\n${WATERMARK}`, keyboard); if (appBtn) await say("Ilovani ochish uchun tugmani bosing 👇", appBtn); return NextResponse.json({ ok: true }); }
-  const btn = buttons.find((b) => b.title.toLowerCase() === lower);
+  const sp = t.match(/^\/start(?:@\w+)?\s+k([A-Za-z0-9_-]{1,30})$/i);
+  const deliverCode = sp ? sp[1].toLowerCase() : null;
+  if (!deliverCode && /^\/start(\s|@|$)/i.test(t)) { await say(`${bot.welcome}\n\n${WATERMARK}`, keyboard); if (appBtn) await say("Ilovani ochish uchun tugmani bosing 👇", appBtn); return NextResponse.json({ ok: true }); }
+  if (isMovie && lower === "🎬 kinolar ro‘yxati") { await say(listText(items)); return NextResponse.json({ ok: true }); }
+  const btn = deliverCode ? undefined : buttons.find((b) => b.title.toLowerCase() === lower);
   if (btn) { await say(btn.body || btn.title); return NextResponse.json({ ok: true }); }
   if (appBtn && /^\/app(\s|@|$)/i.test(t)) { await say("Ilovani ochish uchun tugmani bosing 👇", appBtn); return NextResponse.json({ ok: true }); }
 
-  if (bot.kind === "movie") {
+  if (isMovie) {
     const movies = items.filter((x) => x.kind === "movie");
-    if (/^\/(list|kinolar)(\s|@|$)/i.test(t)) {
-      await say(movies.length ? "🎬 Kinolar (kodini yuboring):\n" + movies.slice(0, 60).map((m) => `${m.code ?? "•"} — ${m.title}`).join("\n") : "Hozircha kinolar qo‘shilmagan.");
-      return NextResponse.json({ ok: true });
-    }
-    const q = lower.replace(/^#/, "");
+    if (/^\/(list|kinolar)(\s|@|$)/i.test(t)) { await say(listText(items)); return NextResponse.json({ ok: true }); }
+    const q = deliverCode ?? lower.replace(/^#/, "");
     const m = movies.find((x) => x.code?.toLowerCase() === q) ?? (q.length >= 3 ? movies.find((x) => x.title.toLowerCase().includes(q)) : undefined);
     if (m && cfg.force_channel && CHANNEL_RE.test(cfg.force_channel) && m0?.from?.id) {
       const cm = await tg(token, "getChatMember", { chat_id: cfg.force_channel, user_id: m0.from.id });

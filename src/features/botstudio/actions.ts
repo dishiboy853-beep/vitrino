@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { allow } from "@/lib/auth";
 import { getCustomer } from "@/lib/customer";
-import { CHANNEL_RE, getConfig, patchConfig, BOT_COLS, KINDS, TOKEN_RE, UUID, audit, decrypt, encrypt, getSettings, hookOff, hookOn, isLive, log, newSecret, notify, enforceExpiry, type BfBot } from "@/lib/bf";
+import { applyMenu, CHANNEL_RE, getConfig, patchConfig, BOT_COLS, KINDS, TOKEN_RE, UUID, audit, decrypt, encrypt, getSettings, hookOff, hookOn, isLive, log, newSecret, notify, enforceExpiry, type BfBot } from "@/lib/bf";
 import { sb } from "@/lib/supabase";
 import { notifyAdmins, tg } from "@/lib/telegram";
 
@@ -206,10 +206,11 @@ export async function saveContent(id: string, form: FormData) {
   if (ch && !CHANNEL_RE.test(ch)) return back(id, "Kanal @username ko‘rinishida bo‘lsin (masalan @kanalim).", true);
   const cur = await getConfig(id);
   const val = (k: string, max: number) => (form.has(k) ? text(form, k, max) : undefined);
-  const patch = { app_title: val("app_title", 60), app_about: val("app_about", 600), app_contact: form.has("app_contact") ? contact : undefined, not_found: val("not_found", 300), force_channel: form.has("force_channel") ? ch : undefined };
+  const patch = { app_title: val("app_title", 60), app_about: val("app_about", 600), app_contact: form.has("app_contact") ? contact : undefined, not_found: val("not_found", 300), force_channel: form.has("force_channel") ? ch : undefined, movie_mode: form.has("movie_mode") ? (text(form, "movie_mode", 8) === "miniapp" ? "miniapp" : "menu") as "menu" | "miniapp" : undefined };
   const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
   const res = await patchConfig(id, { ...cur, ...clean });
   if (!res.ok) return back(id, "Saqlanmadi.", true);
+  if (o.bot.kind === "movie" && form.has("movie_mode") && o.bot.running && o.token) await applyMenu(o.bot, o.token);
   revalidatePath(`/my-bots/${id}`); revalidatePath(`/tg/${id}`); back(id, "Saqlandi ✅");
 }
 

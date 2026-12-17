@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
 import { sb } from "./supabase";
 import { tg } from "./telegram";
 
-export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number };
+export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: "menu" | "miniapp" };
 export type BfItem = { id: string; bot_id: string; kind: "button" | "movie" | "item"; code: string | null; title: string; body: string; url: string | null; price: string | null; sort: number };
 export type BfStatus = "pending" | "trial" | "active" | "expired" | "rejected";
 export type BfBot = {
@@ -87,10 +87,14 @@ export async function audit(actor: string | null, action: string, entityId: stri
 // --- Haqiqiy Telegram webhook: faqat shu orqali "ishlayotgan" bot hisoblanadi
 const hookUrl = (id: string) => `${(process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "")}/api/bf/${id}`;
 export const miniAppUrl = (id: string) => `${(process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "")}/tg/${id}`;
+// Chat pastidagi menyu tugmasi: Mini App botlar va "Mini App rejimi"dagi kino botlar uchun ilovani ochadi
+export async function applyMenu(bot: { id: string; kind?: string }, token: string) {
+  const app = bot.kind === "miniapp" || (bot.kind === "movie" && (await getConfig(bot.id)).movie_mode === "miniapp");
+  return tg(token, "setChatMenuButton", { menu_button: app ? { type: "web_app", text: "Ochish", web_app: { url: miniAppUrl(bot.id) } } : { type: "default" } });
+}
 export async function hookOn(bot: { id: string; kind?: string }, token: string, secret: string) {
   const r = await tg(token, "setWebhook", { url: hookUrl(bot.id), secret_token: secret, allowed_updates: ["message"], drop_pending_updates: true });
-  // Mini App bot: chat pastidagi menyu tugmasi ilovani ochadi
-  if (r.ok && bot.kind === "miniapp") await tg(token, "setChatMenuButton", { menu_button: { type: "web_app", text: "Ochish", web_app: { url: miniAppUrl(bot.id) } } });
+  if (r.ok) await applyMenu(bot, token);
   return r;
 }
 export const hookOff = async (token: string) => { const r = await tg(token, "deleteWebhook", { drop_pending_updates: true }); await tg(token, "setChatMenuButton", { menu_button: { type: "default" } }); return r; };
