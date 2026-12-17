@@ -199,3 +199,17 @@ set role service_role;
 select public.ad_hit((select id from public.ads where title = 'Faol'), 'view');
 select public.t_ok((select views from public.ads where title = 'Faol') = 1, 'server ko''rishni sanaydi');
 reset role;
+
+-- 0016: yuz/ovoz izlari va tashrif hisoblagich
+set role anon;
+select public.t_denied('select * from public.admin_biometrics', 'anon yuz/ovoz izini ko''ra olmaydi');
+select public.t_denied('insert into public.admin_biometrics (admin_id) values (gen_random_uuid())', 'anon yuz izi qo''sha olmaydi');
+select public.t_ok((select views from public.visit_stats()) >= 0, 'anon umumiy tashrif sonini oladi');
+select public.t_denied('insert into public.analytics_events (event, path) values (''visit'', ''/'')', 'anon hodisa yoza olmaydi');
+set role authenticated;
+select public.t_denied('select * from public.admin_biometrics', 'authenticated ham yuz izini ko''ra olmaydi');
+reset role;
+set role service_role;
+insert into public.analytics_events (event, path) values ('visit', '/'), ('page_view', '/'), ('page_view', '/a');
+select public.t_ok((select visitors from public.visit_stats()) = 1 and (select views from public.visit_stats()) >= 2, 'tashrif va ko''rishlar to''g''ri sanaladi');
+reset role;

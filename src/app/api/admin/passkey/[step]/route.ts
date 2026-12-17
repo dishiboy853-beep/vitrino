@@ -1,6 +1,7 @@
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from "@simplewebauthn/server";
 import { NextResponse } from "next/server";
 import { allow, clientIp, getAdmin } from "@/lib/auth";
+import { bioRows, clearStage, getStage, setStage } from "@/lib/bio";
 import { describe, recordDevice } from "@/lib/devices";
 import { rp, saveChallenge, startSession, takeChallenge } from "@/lib/passkey";
 import { sb } from "@/lib/supabase";
@@ -45,7 +46,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ step: s
   // --- Kirish (parolsiz, biometrik tasdiq majburiy) ---
   if (step === "login-options") {
     if (!(await allow(`pk:${await clientIp()}`, 12, 900))) return NextResponse.json({ ok: false, message: "Urinishlar ko‘p. Keyinroq urinib ko‘ring." }, { status: 429 });
-    const options = await generateAuthenticationOptions({ rpID, userVerification: "required" });
+    const st = await getStage(); let allow1: { id: string }[] | undefined;
+    if (st?.s === 1) { const k = await sb(`/rest/v1/admin_passkeys?select=id&admin_id=eq.${st.a}`, { service: true }); allow1 = k.ok ? ((await k.json()) as { id: string }[]) : undefined; }
+    const options = await generateAuthenticationOptions({ rpID, userVerification: "required", allowCredentials: allow1?.length ? allow1 : undefined });
     if (!(await saveChallenge("login", options.challenge))) return FAIL();
     return NextResponse.json({ ok: true, options });
   }
@@ -63,6 +66,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ step: s
       });
       if (!v.verified) return FAIL();
       await sb(`/rest/v1/admin_passkeys?id=eq.${encodeURIComponent(cred.id)}`, { service: true, method: "PATCH", body: JSON.stringify({ counter: v.authenticationInfo.newCounter, last_used: new Date().toISOString() }) });
+      // Ko'p bosqichli himoya: yuz (1) → passkey (2) → ovoz (3). Yoqilmagan bosqich o'tkazib yuboriladi.
+      const [bio] = await bioRows(cred.admin_id); const st = await getStage();
+      if (st && st.a !== cred.admin_id) return FAIL();
+      if (bio?.face && !(st && st.a === cred.admin_id)) return NextResponse.json({ ok: false, message: "Avval yuz tekshiruvidan o‘ting." }, { status: 400 });
+      if (bio?.voice) { await setStage(cred.admin_id, 2); return NextResponse.json({ ok: true, next: "voice" }); }
+      await clearStage();
       if (!(await startSession(cred.admin_id))) return FAIL();
       await recordDevice();
       return NextResponse.json({ ok: true, to: "/admin" });

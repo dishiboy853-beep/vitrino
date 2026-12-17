@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireAdmin, ACCESS, REFRESH } from "@/lib/auth";
 import { PasskeyAdd } from "@/components/admin/passkey";
+import { BioEnroll } from "@/components/admin/bio";
 import { revalidatePath } from "next/cache";
 import { DEV_COOKIE } from "@/lib/devices";
 import { fmtDate } from "@/lib/bf";
@@ -47,6 +48,12 @@ export default async function Devices() {
         <b className="small">Ulangan passkey qurilmalar: {keys.length}</b>
         {keys.map((k) => <div key={k.id} className="row between small"><span>{k.label || "Qurilma"} · qo‘shilgan {fmtDate(k.created_at)}{k.last_used ? ` · oxirgi kirish ${fmtDate(k.last_used)}` : ""}</span><form action={removePasskey.bind(null, k.id)}><button className="link">o‘chirish</button></form></div>)}
         <PasskeyAdd />
+      </div>
+
+      <h2 className="h3">🛡 Yuz va ovoz bilan qo‘shimcha himoya</h2>
+      <div className="card stack">
+        <p className="small muted">Yoqsangiz, passkey bilan kirishda tartib: <b>1) yuz (kamera, boshni burish bilan jonlilik)</b> → <b>2) barmoq izi / Face ID</b> → <b>3) 10 soniyalik ovoz</b>. Faqat yuz/ovoz <b>raqamli izi</b> shifrlab saqlanadi — rasm va audio saqlanmaydi. Ovoz tekshiruvi qo‘shimcha qatlam (yuz va passkey asosiy himoya). Parol bilan kirish zaxira sifatida qoladi.</p>
+        <BioEnroll />
       </div>
 
       <form action={logoutEverywhere}><button className="btn danger">Hamma qurilmadan chiqish</button></form>

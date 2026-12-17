@@ -82,3 +82,9 @@ Admin → `/admin/banners` (bosh sahifadagi havola) → **+ Qo'shish**: joylashu
 - **Mini App rejimi**: bot menyusidagi tugma Mini App'ni ochadi (`/tg/<bot-id>`), qidiruv + kinolar ro‘yxati, "▶ Ko‘rish" tugmasi botga `/start k<kod>` yuboradi.
 - Ikkala rejimda ham majburiy obuna (kanalga a‘zolik) tekshiriladi; bot kanalda admin bo‘lishi shart.
 - Watermark: "⚡ VITRINO.UZ orqali yaratilgan". Rejim: Mening botlarim → bot → Kino bo‘limi.
+
+## Admin: yuz → barmoq izi → ovoz
+Admin → Ulangan qurilmalar → "Yuz va ovoz bilan qo‘shimcha himoya": yuzni (kamera, boshni burish — jonlilik) va ovozni (10 s × 2) saqlang. Keyin kirishda: 1) yuz, 2) Face ID/Touch ID, 3) ovoz. Faqat raqamli iz shifrlab saqlanadi. Parol bilan kirish zaxira.
+
+## Tashrif hisoblagich
+Sayt pastida: "Tashrif buyuruvchilar" (yangi mehmonlar, 0 dan haqiqiy) va "Sahifa ko‘rishlar" (bazadagi barcha eski ko‘rishlar bilan).
