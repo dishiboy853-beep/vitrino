@@ -28,13 +28,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!(await allow(`bfhook:${id}`, 240, 60))) return NextResponse.json({ ok: true });
   const cfg: BotConfig = await getConfig(id);
   type Media = { file_id: string };
-  let upd: { message?: { chat?: { id?: number; type?: string }; from?: { id?: number; first_name?: string; username?: string }; text?: string; caption?: string; video?: Media; document?: Media; animation?: Media } };
+  let upd: { message?: { chat?: { id?: number; type?: string }; from?: { id?: number; first_name?: string; username?: string }; text?: string; caption?: string; reply_to_message?: { text?: string }; video?: Media; document?: Media; animation?: Media } };
   try { upd = await req.json(); } catch { return NextResponse.json({ ok: true }); }
   const m0 = upd.message, chat = m0?.chat?.id, t = (m0?.text ?? "").trim().slice(0, 200);
   const media = m0?.video ? `video:${m0.video.file_id}` : m0?.animation ? `doc:${m0.animation.file_id}` : m0?.document ? `doc:${m0.document.file_id}` : null;
   if (!chat || m0?.chat?.type !== "private" || (!t && !media)) return NextResponse.json({ ok: true });
   // Obunachini eslab qolamiz (ommaviy xabar uchun). Jadval bo'lmasa jim o'tib ketadi.
   const from = upd.message?.from;
+  const who = `${from?.first_name ?? "Foydalanuvchi"}${from?.username ? ` (@${from.username})` : ""}`;
+  if (cfg.owner_chat && cfg.owner_chat !== chat) {
+    const ex = await sb(`/rest/v1/bf_subscribers?select=chat_id&bot_id=eq.${id}&chat_id=eq.${chat}`, { service: true }).catch(() => null);
+    const known = ex?.ok ? ((await ex.json().catch(() => [])) as unknown[]).length > 0 : true;
+    if (!known) await tg(token, "sendMessage", { chat_id: cfg.owner_chat, text: `🆕 Yangi obunachi: ${who}` });
+  }
   await sb("/rest/v1/bf_subscribers?on_conflict=bot_id,chat_id", { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" },
     body: JSON.stringify({ bot_id: id, chat_id: chat, first_name: from?.first_name?.slice(0, 100) ?? null, username: from?.username?.slice(0, 64) ?? null, blocked: false, last_seen: new Date().toISOString() }) }).catch(() => null);
 
@@ -62,6 +68,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (ok) await patchConfig(id, { owner_chat: chat });
     await say(ok ? "✅ Siz bot egasi sifatida ulandingiz. Endi kino videosini (sarlavhaga «kod | nom | tavsif» yozib) shu yerga yuboring — bot uni saqlaydi." : "❌ Kod noto‘g‘ri.");
     return NextResponse.json({ ok: true });
+  }
+  if (cfg.owner_chat === chat && t) {
+    // Egasi forward qilingan xabarga reply qilsa, javob foydalanuvchiga ketadi
+    const rid = m0?.reply_to_message?.text?.match(/#id(\d{1,15})\s*$/);
+    if (rid) {
+      const sent = await tg(token, "sendMessage", { chat_id: Number(rid[1]), text: t });
+      await tg(token, "sendMessage", { chat_id: chat, text: sent.ok ? "✅ Javob yuborildi." : "❌ Yuborilmadi (foydalanuvchi botni to‘xtatgan bo‘lishi mumkin)." });
+      return NextResponse.json({ ok: true });
+    }
+    if (/^\/stats(@\w+)?$/i.test(t)) {
+      const sr = await sb(`/rest/v1/bf_subscribers?select=chat_id&bot_id=eq.${id}&limit=5000`, { service: true });
+      const n = sr.ok ? ((await sr.json()) as unknown[]).length : 0;
+      await tg(token, "sendMessage", { chat_id: chat, text: `📊 ${bot.name}\nObunachilar: ${n}\nSizga kelgan xabarlarga reply qilib javob bering.` });
+      return NextResponse.json({ ok: true });
+    }
   }
   if (media && cfg.owner_chat === chat && bot.kind === "movie") {
     const cnt = items.filter((x) => x.kind === "movie");
@@ -121,5 +142,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ ok: true });
   }
   await say(bot.auto_reply || bot.welcome);
+  if (cfg.owner_chat && cfg.owner_chat !== chat && (await allow(`bffwd:${id}:${chat}`, 20, 3600))) {
+    await tg(token, "sendMessage", { chat_id: cfg.owner_chat, text: `📩 ${who}\n\n${t}\n\n↩️ Javob berish uchun shu xabarga reply qiling.\n#id${chat}`.slice(0, 4000) });
+  }
   return NextResponse.json({ ok: true });
 }

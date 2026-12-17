@@ -118,6 +118,13 @@ function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: st
       <h2 className="h3">Bot mazmuni va sozlash</h2>
       <p className="small muted">Sinov paytida ham, tasdiqdan oldin ham sozlashingiz mumkin. O‘zgarishlar bot ishlayotgan bo‘lsa darhol kuchga kiradi.</p>
 
+      {kind !== "movie" && (
+        <div className="card stack small" style={{ gap: 4 }}>
+          <b>🔔 Xabarlar sizning Telegramingizga keladi</b>
+          <span>Botingizga <code>/owner {secret}</code> deb yozing {cfg.owner_chat ? <b>— ✅ ulangan</b> : <span className="muted">(hali ulanmagan)</span>}. Shundan so‘ng: yangi obunachi va foydalanuvchilarning har bir xabari sizga keladi; shu xabarga <b>reply</b> qilsangiz, javob foydalanuvchiga ketadi. <code>/stats</code> — obunachilar soni.</span>
+        </div>
+      )}
+
       {kind === "movie" && (<>
         <h3 className="small"><b>🎬 Kinolar ({of("movie").length})</b></h3>
         <p className="small muted">Foydalanuvchi botga <b>kod</b> (yoki kino nomi) yozadi — bot kinoni yuboradi. Kinoni yuborish uchun: kinoni o‘z Telegram kanalingizga joylang, <b>botni o‘sha kanalga administrator qiling</b> va post havolasini (masalan <code>https://t.me/kanalim/12</code>) qo‘ying. Bot uni foydalanuvchiga nusxalab yuboradi. Havola qo‘ymasangiz, faqat nom va tavsif yuboriladi.</p>

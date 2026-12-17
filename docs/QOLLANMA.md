@@ -88,3 +88,6 @@ Admin → Ulangan qurilmalar → "Yuz va ovoz bilan qo‘shimcha himoya": yuzni 
 
 ## Tashrif hisoblagich
 Sayt pastida: "Tashrif buyuruvchilar" (yangi mehmonlar, 0 dan haqiqiy) va "Sahifa ko‘rishlar" (bazadagi barcha eski ko‘rishlar bilan).
+
+## Bot egasiga bildirishnomalar
+Har qanday bot turida: botga `/owner KOD` yozing. Keyin yangi obunachilar va foydalanuvchi xabarlari sizga Telegramda keladi; xabarga **reply** qilsangiz, javob foydalanuvchiga ketadi. `/stats` — obunachilar soni.
