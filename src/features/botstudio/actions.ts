@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { allow } from "@/lib/auth";
 import { getCustomer } from "@/lib/customer";
-import { applyMenu, CHANNEL_RE, getConfig, patchConfig, BOT_COLS, KINDS, TOKEN_RE, UUID, audit, decrypt, encrypt, getSettings, hookOff, hookOn, isLive, log, newSecret, notify, enforceExpiry, type BfBot } from "@/lib/bf";
+import { applyMenu, CHANNEL_RE, enabledKinds, getConfig, patchConfig, BOT_COLS, KINDS, TOKEN_RE, UUID, audit, decrypt, encrypt, getSettings, hookOff, hookOn, isLive, log, newSecret, notify, enforceExpiry, type BfBot } from "@/lib/bf";
 import { sb } from "@/lib/supabase";
-import { notifyAdmins, tg } from "@/lib/telegram";
+import { notifyAdmins, tg, tgUpload } from "@/lib/telegram";
 
 export type BfState = { message?: string };
 const text = (f: FormData, k: string, max: number) => String(f.get(k) ?? "").trim().slice(0, max);
@@ -27,6 +27,7 @@ export async function createBot(_: BfState, form: FormData): Promise<BfState> {
   const name = text(form, "name", 60), kind = text(form, "kind", 20), description = text(form, "description", 500), token = text(form, "token", 80);
   if (name.length < 2) return { message: "Bot nomi kamida 2 belgi bo‘lsin." };
   if (!(kind in KINDS)) return { message: "Bot turini tanlang." };
+  if (!enabledKinds().includes(kind)) return { message: "Hozircha faqat kino bot yaratiladi. Boshqa turlar tez orada qo‘shiladi." };
   if (!TOKEN_RE.test(token)) return { message: "Token formati noto‘g‘ri. BotFather bergan to‘liq tokenni kiriting (masalan 123456789:AA…)." };
   const s = await getSettings();
   const cnt = await sb(`/rest/v1/bf_bots?select=id&user_id=eq.${c.id}&deleted_at=is.null`, { service: true });
@@ -173,6 +174,7 @@ export async function addButton(id: string, form: FormData) {
 }
 export async function addMovie(id: string, form: FormData) {
   const o = await own(id); if (!o || o.bot.kind !== "movie") return;
+  if (!(await getConfig(id)).channel_ok) return back(id, "Avval kanalni ulang va botning kanalda administrator ekanini tasdiqlang.", true);
   if (!(await allow(`bfitem:${o.c.id}`, 60, 600))) return back(id, "Juda ko‘p urinish.", true);
   const title = text(form, "title", 80), body = text(form, "body", 500), url = text(form, "url", 480);
   let code = text(form, "code", 30).replace(/^#/, "");
@@ -252,4 +254,79 @@ export async function broadcastToSubs(id: string, form: FormData) {
   if (gone.length) await sb(`/rest/v1/bf_subscribers?bot_id=eq.${id}&chat_id=in.(${gone.join(",")})`, { service: true, method: "PATCH", body: JSON.stringify({ blocked: true }) });
   await log(id, "info", `Ommaviy xabar: ${sent} ta yetkazildi, ${failed} ta xato`);
   revalidatePath(`/my-bots/${id}`); back(id, `Yuborildi: ${sent} ta. Yetkazilmadi: ${failed} ta.`);
+}
+
+
+// ---------- Kino kanali: bot admin ekanini tasdiqlash (kino joylash shundan keyin ochiladi) ----------
+export async function verifyChannel(id: string, form: FormData) {
+  const o = await own(id); if (!o || o.bot.kind !== "movie" || !o.token) return;
+  if (!(await allow(`bfchan:${o.c.id}`, 20, 600))) return back(id, "Juda ko‘p urinish. Biroz kuting.", true);
+  const ch = text(form, "movie_channel", 60).replace(/^https?:\/\/t\.me\//, "@").replace(/\/.*$/, "");
+  if (!CHANNEL_RE.test(ch)) return back(id, "Kanal nomini @kanalim ko‘rinishida yozing (ochiq/public kanal bo‘lishi kerak).", true);
+  const botId = Number(o.token.split(":")[0]);
+  const [cm, chat] = await Promise.all([tg(o.token, "getChatMember", { chat_id: ch, user_id: botId }), tg(o.token, "getChat", { chat_id: ch })]);
+  const r = (cm.result ?? {}) as { status?: string; can_post_messages?: boolean };
+  const isAdmin = cm.ok && (r.status === "creator" || (r.status === "administrator" && r.can_post_messages !== false));
+  if (!isAdmin) {
+    await patchConfig(id, { movie_channel: ch, channel_ok: false });
+    return back(id, cm.ok ? "Bot bu kanalda administrator emas (yoki xabar joylash huquqi yo‘q). Botni kanalga administrator qilib qo‘shing va qayta tekshiring." : "Kanal topilmadi yoki bot unga qo‘shilmagan. Kanal nomini tekshiring va botni administrator qiling.", true);
+  }
+  const title = String((chat.result as { title?: string } | undefined)?.title ?? ch).slice(0, 80);
+  await patchConfig(id, { movie_channel: ch, channel_ok: true, channel_title: title });
+  await log(id, "info", `Kino kanali tasdiqlandi: ${ch}`);
+  revalidatePath(`/my-bots/${id}`); return back(id, `✅ Bot «${title}» kanalida administrator. Endi kino joylashingiz mumkin.`);
+}
+
+// ---------- Qurilmadan video yuklash: brauzer → Supabase Storage (to'g'ridan-to'g'ri) → server → Telegram kanal ----------
+const MAX_VIDEO = 50 * 1024 * 1024;
+const EXT = /^(mp4|mov|webm|mkv)$/;
+export type UpState = { ok: boolean; message: string; url?: string; path?: string };
+
+export async function prepareUpload(id: string, ext: string, size: number): Promise<UpState> {
+  const o = await own(id); if (!o || o.bot.kind !== "movie") return { ok: false, message: "Bot topilmadi." };
+  const cfg = await getConfig(id);
+  if (!cfg.channel_ok) return { ok: false, message: "Avval kanalni tasdiqlang." };
+  ext = String(ext).toLowerCase();
+  if (!EXT.test(ext)) return { ok: false, message: "Faqat MP4, MOV, WEBM yoki MKV video yuklang." };
+  if (!Number.isFinite(size) || size <= 0 || size > MAX_VIDEO) return { ok: false, message: "Fayl 50 MB dan oshmasin (Telegram cheklovi). Kattaroq kinolarni Telegram orqali botga yuboring." };
+  if (!(await allow(`bfup:${o.c.id}`, 20, 3600))) return { ok: false, message: "Juda ko‘p yuklash. Keyinroq urinib ko‘ring." };
+  const path = `${id}/${crypto.randomUUID()}.${ext}`;
+  const r = await sb(`/storage/v1/object/upload/sign/movie-uploads/${path}`, { service: true, method: "POST", body: "{}" });
+  if (!r.ok) return { ok: false, message: "Yuklash tayyorlanmadi. 0017 SQL ishga tushirilganini tekshiring." };
+  const j = (await r.json().catch(() => ({}))) as { url?: string };
+  if (!j.url) return { ok: false, message: "Yuklash havolasi olinmadi." };
+  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
+  return { ok: true, message: "", path, url: j.url.startsWith("http") ? j.url : `${base}/storage/v1${j.url}` };
+}
+
+export async function finalizeMovie(id: string, path: string, meta: { title: string; code: string; body: string }): Promise<UpState> {
+  const o = await own(id); if (!o || o.bot.kind !== "movie" || !o.token) return { ok: false, message: "Bot topilmadi." };
+  const cfg = await getConfig(id);
+  const drop = () => sb(`/storage/v1/object/movie-uploads/${path}`, { service: true, method: "DELETE" }).catch(() => null);
+  if (!cfg.channel_ok || !cfg.movie_channel) return { ok: false, message: "Avval kanalni tasdiqlang." };
+  if (!new RegExp(`^${id}/[0-9a-f-]{36}\\.(mp4|mov|webm|mkv)$`).test(path)) return { ok: false, message: "Fayl yo‘li noto‘g‘ri." };
+  const title = String(meta.title ?? "").trim().slice(0, 80), body = String(meta.body ?? "").trim().slice(0, 500);
+  let code = String(meta.code ?? "").trim().replace(/^#/, "").slice(0, 30);
+  if (!title) { await drop(); return { ok: false, message: "Kino nomini yozing." }; }
+  if (code && !/^[A-Za-z0-9_-]{1,30}$/.test(code)) { await drop(); return { ok: false, message: "Kod faqat harf, raqam, - va _ bo‘lsin." }; }
+  const rows = await sb(`/rest/v1/bf_items?select=code&bot_id=eq.${id}&kind=eq.movie`, { service: true });
+  const have = rows.ok ? ((await rows.json()) as { code: string | null }[]) : [];
+  if (have.length >= LIMITS.movie) { await drop(); return { ok: false, message: `Ko‘pi bilan ${LIMITS.movie} ta kino.` }; }
+  if (!code) { const nums = have.map((x) => Number(x.code)).filter(Number.isFinite); code = String((nums.length ? Math.max(...nums) : 0) + 1); }
+  if (have.some((x) => x.code?.toLowerCase() === code.toLowerCase())) { await drop(); return { ok: false, message: "Bu kod band. Boshqa kod yozing." }; }
+
+  const f = await sb(`/storage/v1/object/movie-uploads/${path}`, { service: true });
+  if (!f.ok) return { ok: false, message: "Yuklangan fayl topilmadi. Qayta yuklang." };
+  const blob = await f.blob();
+  if (blob.size > MAX_VIDEO) { await drop(); return { ok: false, message: "Fayl 50 MB dan katta." }; }
+  const isMp4 = path.endsWith(".mp4");
+  const res = await tgUpload(o.token, isMp4 ? "sendVideo" : "sendDocument", { chat_id: cfg.movie_channel, caption: `🎬 ${title}`.slice(0, 1000), ...(isMp4 ? { supports_streaming: true } : {}) }, { field: isMp4 ? "video" : "document", blob, name: `${code}.${path.split(".").pop()}` });
+  await drop();
+  const msg = (res.result ?? {}) as { video?: { file_id?: string }; document?: { file_id?: string }; animation?: { file_id?: string } };
+  const fid = msg.video?.file_id ?? msg.document?.file_id ?? msg.animation?.file_id;
+  if (!res.ok || !fid) { await log(id, "warn", "Kino kanalga yuborilmadi: " + String(res.description ?? "").slice(0, 120)); return { ok: false, message: "Telegram faylni qabul qilmadi. Bot kanalda administrator ekanini va fayl 50 MB dan kichikligini tekshiring." }; }
+  const ins = await sb("/rest/v1/bf_items", { service: true, method: "POST", body: JSON.stringify({ bot_id: id, kind: "movie", code, title, body, url: `tgfile:${msg.video?.file_id ? "video" : "doc"}:${fid}` }) });
+  if (!ins.ok) return { ok: false, message: ins.status === 409 ? "Bu kod band." : "Saqlanmadi." };
+  await log(id, "info", `Kino yuklandi: ${title}`); revalidatePath(`/my-bots/${id}`);
+  return { ok: true, message: `✅ «${title}» saqlandi. Kod: ${code}` };
 }

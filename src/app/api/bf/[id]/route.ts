@@ -49,7 +49,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const isMovie = bot.kind === "movie", miniMode = isMovie && cfg.movie_mode === "miniapp";
   const own = items.filter((x) => x.kind === "button");
   // Kino botda tayyor tugmalar: ro'yxat va yordam (Mini App rejimida ilova tugmasi ham)
-  const builtin = isMovie ? [{ kind: "button", code: null, title: "🎬 Kinolar ro‘yxati", body: "", url: null }, { kind: "button", code: null, title: "ℹ️ Qanday ishlaydi", body: "Kino kodini yuboring (masalan 12) yoki nomini yozing — bot kinoni yuboradi.", url: null }] : [];
+  const builtin = isMovie ? [{ kind: "button", code: null, title: "🎬 Kinolar ro‘yxati", body: "", url: null }, { kind: "button", code: null, title: "🆕 Yangi kinolar", body: "", url: null }, { kind: "button", code: null, title: "🎲 Tasodifiy kino", body: "", url: null }, { kind: "button", code: null, title: "ℹ️ Qanday ishlaydi", body: "Kino kodini yuboring (masalan 12) yoki nomini yozing — bot kinoni yuboradi.", url: null }] : [];
   const buttons = [...builtin, ...own] as typeof own;
   const rows: { text: string }[][] = [];
   buttons.forEach((b, i) => { if (i % 2 === 0) rows.push([]); rows[rows.length - 1].push({ text: b.title }); });
@@ -85,6 +85,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
   }
   if (media && cfg.owner_chat === chat && bot.kind === "movie") {
+    if (!cfg.channel_ok) { await say("Avval saytda kino kanalini ulang va botning kanalda administrator ekanini tasdiqlang. Shundan keyin video yuborishingiz mumkin."); return NextResponse.json({ ok: true }); }
     const cnt = items.filter((x) => x.kind === "movie");
     if (cnt.length >= 300) { await say("Kinolar chegarasi (300) to‘ldi."); return NextResponse.json({ ok: true }); }
     const [c1, c2, c3] = (m0?.caption ?? "").split("|").map((x) => x.trim());
@@ -101,15 +102,25 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const deliverCode = sp ? sp[1].toLowerCase() : null;
   if (!deliverCode && /^\/start(\s|@|$)/i.test(t)) { await say(`${bot.welcome}\n\n${WATERMARK}`, keyboard); if (appBtn) await say("Ilovani ochish uchun tugmani bosing 👇", appBtn); return NextResponse.json({ ok: true }); }
   if (isMovie && lower === "🎬 kinolar ro‘yxati") { await say(listText(items)); return NextResponse.json({ ok: true }); }
-  const btn = deliverCode ? undefined : buttons.find((b) => b.title.toLowerCase() === lower);
+  if (isMovie && lower === "🆕 yangi kinolar") {
+    const nw = items.filter((x) => x.kind === "movie").slice(-10).reverse();
+    await say(nw.length ? "🆕 Yangi kinolar (kodini yuboring):\n" + nw.map((m) => `${m.code ?? "•"} — ${m.title}`).join("\n") : "Hozircha kinolar qo‘shilmagan.");
+    return NextResponse.json({ ok: true });
+  }
+  const btn = deliverCode || lower === "🎲 tasodifiy kino" ? undefined : buttons.find((b) => b.title.toLowerCase() === lower);
   if (btn) { await say(btn.body || btn.title); return NextResponse.json({ ok: true }); }
   if (appBtn && /^\/app(\s|@|$)/i.test(t)) { await say("Ilovani ochish uchun tugmani bosing 👇", appBtn); return NextResponse.json({ ok: true }); }
 
   if (isMovie) {
     const movies = items.filter((x) => x.kind === "movie");
     if (/^\/(list|kinolar)(\s|@|$)/i.test(t)) { await say(listText(items)); return NextResponse.json({ ok: true }); }
-    const q = deliverCode ?? lower.replace(/^#/, "");
-    const m = movies.find((x) => x.code?.toLowerCase() === q) ?? (q.length >= 3 ? movies.find((x) => x.title.toLowerCase().includes(q)) : undefined);
+    const rnd = lower === "🎲 tasodifiy kino" ? movies[Math.floor(Math.random() * movies.length)] : undefined;
+    if (lower === "🎲 tasodifiy kino" && !rnd) { await say("Hozircha kinolar qo‘shilmagan."); return NextResponse.json({ ok: true }); }
+    const q = rnd?.code?.toLowerCase() ?? deliverCode ?? lower.replace(/^#/, "");
+    const byTitle = q.length >= 3 ? movies.filter((x) => x.title.toLowerCase().includes(q)) : [];
+    const exact = movies.find((x) => x.code?.toLowerCase() === q) ?? rnd;
+    if (!exact && byTitle.length > 1) { await say("🔎 Bir nechta kino topildi. Kodini yuboring:\n" + byTitle.slice(0, 15).map((x) => `${x.code ?? "•"} — ${x.title}`).join("\n")); return NextResponse.json({ ok: true }); }
+    const m = exact ?? byTitle[0];
     if (m && cfg.force_channel && CHANNEL_RE.test(cfg.force_channel) && m0?.from?.id) {
       const cm = await tg(token, "getChatMember", { chat_id: cfg.force_channel, user_id: m0.from.id });
       const st = cm.ok ? String((cm.result as { status?: string } | undefined)?.status) : "";
@@ -138,7 +149,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       if (!sent) await say(`🎬 ${m.title}${m.code ? ` (kod: ${m.code})` : ""}${m.body ? `\n\n${m.body}` : ""}${m.url ? `\n\n${m.url}` : ""}`);
       return NextResponse.json({ ok: true });
     }
-    await say(cfg.not_found || "Bunday kino topilmadi. Kodni tekshiring yoki /list ni yuboring.");
+    await say(cfg.not_found || "Bunday kino topilmadi 😕 Kodni tekshiring yoki «🎬 Kinolar ro‘yxati» tugmasini bosing.");
     return NextResponse.json({ ok: true });
   }
   await say(bot.auto_reply || bot.welcome);

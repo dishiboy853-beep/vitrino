@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
 import { sb } from "./supabase";
 import { tg } from "./telegram";
 
-export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: "menu" | "miniapp" };
+export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: "menu" | "miniapp"; movie_channel?: string; channel_ok?: boolean; channel_title?: string };
 export type BfItem = { id: string; bot_id: string; kind: "button" | "movie" | "item"; code: string | null; title: string; body: string; url: string | null; price: string | null; sort: number };
 export type BfStatus = "pending" | "trial" | "active" | "expired" | "rejected";
 export type BfBot = {
@@ -15,6 +15,9 @@ export type BfPlan = { id: string; name: string; price: number; days: number; fe
 export type BfSettings = { trial_hours: number; max_bots: number; pay_info: string };
 export const BF_DEFAULTS: BfSettings = { trial_hours: 24, max_bots: 3, pay_info: "" };
 
+// Hozircha faqat kino bot yaratiladi; boshqalari keyin bosqichma-bosqich qo'shiladi (mavjud botlar ishlayveradi).
+// Keyinroq Vercel'da BF_KINDS=movie,miniapp,... deb yoqiladi (kodni o'zgartirmasdan).
+export const enabledKinds = () => (process.env.BF_KINDS ? process.env.BF_KINDS.split(",").map((x) => x.trim()) : ["movie"]);
 export const KINDS: Record<string, string> = {
   movie: "Kino bot", miniapp: "Mini App bot (Telegram ilovasi)",
   sales: "Savdo boti", shop: "Internet do‘kon boti", orders: "Buyurtma qabul qilish boti", payment: "To‘lov boti",

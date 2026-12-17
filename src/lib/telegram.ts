@@ -16,6 +16,19 @@ export async function tg(token: string, method: string, body: Record<string, unk
   }
 }
 
+// Fayl yuklash (multipart). Telegram Bot API: 50 MB gacha.
+export async function tgUpload(token: string, method: string, fields: Record<string, string | number | boolean>, file: { field: string; blob: Blob; name: string }): Promise<TgReply> {
+  try {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.append(k, String(v));
+    fd.append(file.field, file.blob, file.name);
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: "POST", body: fd, signal: AbortSignal.timeout(55_000) });
+    return (await res.json()) as TgReply;
+  } catch {
+    return { ok: false, description: "Telegram bilan aloqa yo‘q yoki fayl juda katta" };
+  }
+}
+
 export async function getBots(onlyActive = true): Promise<Bot[]> {
   try {
     const res = await sb(`/rest/v1/telegram_bots?select=*${onlyActive ? "&is_active=eq.true" : ""}&order=created_at`, { service: true });

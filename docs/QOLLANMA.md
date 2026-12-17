@@ -91,3 +91,9 @@ Sayt pastida: "Tashrif buyuruvchilar" (yangi mehmonlar, 0 dan haqiqiy) va "Sahif
 
 ## Bot egasiga bildirishnomalar
 Har qanday bot turida: botga `/owner KOD` yozing. Keyin yangi obunachilar va foydalanuvchi xabarlari sizga Telegramda keladi; xabarga **reply** qilsangiz, javob foydalanuvchiga ketadi. `/stats` — obunachilar soni.
+
+## Kino bot: kanal tasdig'i va qurilmadan yuklash
+1. Kino kanali (ochiq) yarating, botni **administrator** qiling, kanal nomini yozib «Tekshirish» ni bosing. Bot admin bo'lsa, kino joylash ochiladi.
+2. Qurilmadan video: ≤ 50 MB (Telegram cheklovi). Video Telegram kanalga joylanadi va bot uni shu yerdan yuboradi.
+3. Katta kinolar: botga `/owner KOD` yozib, videoni Telegram orqali botga yuboring (2 GB gacha).
+4. Hozircha faqat kino bot yaratiladi. Boshqa turlarni yoqish: Vercel → `BF_KINDS=movie,miniapp,sales`.

@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LiveRefresh } from "@/components/layout/live-refresh";
+import { MovieUpload } from "@/components/forms/movie-upload";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { applyTemplate, broadcastToSubs, addButton, addCatalogItem, addMovie, deleteItem, saveContent, cancelPayment, deleteMyBot, replaceToken, submitPayment, toggleRun, updateBot } from "@/features/botstudio/actions";
+import { applyTemplate, broadcastToSubs, addButton, addCatalogItem, addMovie, deleteItem, saveContent, verifyChannel, cancelPayment, deleteMyBot, replaceToken, submitPayment, toggleRun, updateBot } from "@/features/botstudio/actions";
 import { ownerCode, BOT_COLS, KINDS, getConfig, miniAppUrl, type BfItem, STATUS_TEXT, UUID, enforceExpiry, fmtDate, getSettings, isLive, leftText, money, type BfBot, type BfPlan } from "@/lib/bf";
 import { getCustomer } from "@/lib/customer";
 import { count, list } from "@/lib/supabase";
 
 export const metadata: Metadata = { title: "Bot boshqaruvi", robots: { index: false } };
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 type Pay = { id: string; plan_name: string; amount: number; status: string; reject_reason: string | null; created_at: string };
 const PAY: Record<string, string> = { pending: "⏳ Kutilmoqda", reviewing: "🔎 Tekshirilmoqda", approved: "✅ Tasdiqlandi", rejected: "❌ Rad etildi", cancelled: "Bekor qilindi" };
 
@@ -109,7 +110,7 @@ export default async function BotPage({ params, searchParams }: { params: Promis
   );
 }
 
-function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: string; items: BfItem[]; cfg: { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: string }; views: string[]; secret: string }) {
+function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: string; items: BfItem[]; cfg: { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: string; movie_channel?: string; channel_ok?: boolean; channel_title?: string }; views: string[]; secret: string }) {
   const top = Object.entries(views.reduce<Record<string, number>>((a, v) => ((a[v] = (a[v] ?? 0) + 1), a), {})).sort((x, y) => y[1] - x[1]).slice(0, 5);
   const of = (k: BfItem["kind"]) => items.filter((x) => x.kind === k);
   const del = (x: BfItem) => <form action={deleteItem.bind(null, id, x.id)}><button className="link small">o‘chirish</button></form>;
@@ -130,8 +131,17 @@ function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: st
         <p className="small muted">Foydalanuvchi botga <b>kod</b> (yoki kino nomi) yozadi — bot kinoni yuboradi. Kinoni yuborish uchun: kinoni o‘z Telegram kanalingizga joylang, <b>botni o‘sha kanalga administrator qiling</b> va post havolasini (masalan <code>https://t.me/kanalim/12</code>) qo‘ying. Bot uni foydalanuvchiga nusxalab yuboradi. Havola qo‘ymasangiz, faqat nom va tavsif yuboriladi.</p>
         <div className="card stack small" style={{ gap: 4 }}>
           <b>✅ Tayyorlik</b>
-          <span>{cfg.owner_chat ? "✅" : "⬜"} Egasi ulangan (/owner)</span><span>{of("movie").length ? "✅" : "⬜"} Kamida 1 kino qo‘shilgan ({of("movie").length})</span>
+          <span>{cfg.channel_ok ? "✅" : "⬜"} Kino kanali ulangan, bot admin ({cfg.channel_title ?? cfg.movie_channel ?? "—"})</span><span>{cfg.owner_chat ? "✅" : "⬜"} Egasi ulangan (/owner) — katta fayllar uchun</span><span>{of("movie").length ? "✅" : "⬜"} Kamida 1 kino qo‘shilgan ({of("movie").length})</span>
           <span>{cfg.force_channel ? "✅" : "⬜"} Majburiy obuna kanali (ixtiyoriy)</span><span>{cfg.movie_mode ? "✅" : "⬜"} Ish rejimi tanlangan</span>
+        </div>
+        <div className="card stack small" style={{ gap: 6 }}>
+          <b>📢 1-qadam: kino kanalini ulang</b>
+          <span>Kinolar shu kanalda saqlanadi. Kanal yarating (ochiq/public), <b>botni kanalga administrator qiling</b> (xabar joylash huquqi bilan), kanal nomini yozing va «Tekshirish» ni bosing. Tasdiqlangach kino joylash bo‘limi ochiladi.</span>
+          <form action={verifyChannel.bind(null, id)} className="row" style={{ flexWrap: "wrap" }}>
+            <input className="input" name="movie_channel" defaultValue={cfg.movie_channel ?? ""} placeholder="@kino_kanalim" maxLength={60} style={{ flex: 1, minWidth: 200 }} required />
+            <button className="btn primary">Tekshirish</button>
+          </form>
+          {cfg.channel_ok ? <b>✅ Bot «{cfg.channel_title ?? cfg.movie_channel}» kanalida administrator — kino joylash ochiq.</b> : <span className="muted">🔒 Hali tasdiqlanmagan — kino joylash yopiq.</span>}
         </div>
         <form action={saveContent.bind(null, id)} className="stack">
           <label className="field">Bot ish rejimi
@@ -141,23 +151,26 @@ function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: st
             </select></label>
           <p className="small muted">Ikkala rejimda ham kod bilan kino chiqadi va majburiy obuna ishlaydi. Mini App VITRINO tizimida ochiladi va «⚡ VITRINO.UZ» belgisi chiqadi.</p>
           <button className="btn sm" style={{ alignSelf: "start" }}>Rejimni saqlash</button></form>
-        <div className="card stack small" style={{ gap: 6 }}>
-          <b>🎥 Kinoni botning o‘ziga yuklash</b>
-          <span>1) Telegram’da botingizga <code>/owner {secret}</code> deb yozing {cfg.owner_chat ? <b>— ✅ ulangan</b> : <span className="muted">(hali ulanmagan)</span>}.</span>
-          <span>2) Kino videosini botga yuboring, sarlavhaga <code>kod | nom | tavsif</code> yozing (kod ixtiyoriy). Bot uni o‘zida saqlaydi va kod yozilganda yuboradi.</span>
-        </div>
         <form action={saveContent.bind(null, id)} className="stack"><label className="field">🔒 Majburiy obuna kanali (ixtiyoriy)<input className="input" name="force_channel" defaultValue={cfg.force_channel ?? ""} placeholder="@kanalim" maxLength={40} /></label>
           <p className="small muted">Botni shu kanalga <b>administrator</b> qiling. Foydalanuvchi a’zo bo‘lmasa, kino yuborilmaydi va kanalga o‘tish tugmasi chiqadi.</p><button className="btn sm" style={{ alignSelf: "start" }}>Saqlash</button></form>
         {views.length > 0 && <div className="card stack small" style={{ gap: 4 }}><b>📊 Kino statistikasi — {views.length} ta ko‘rish (oxirgi 2000)</b>{top.map(([k, n]) => <span key={k}>{k} — {n} marta</span>)}</div>}
+        {cfg.channel_ok ? (<>
+          <MovieUpload id={id} />
+        <div className="card stack small" style={{ gap: 6 }}>
+          <b>🎥 Katta kinolar (50 MB dan ortiq): botning o‘ziga yuboring</b>
+          <span>1) Telegram’da botingizga <code>/owner {secret}</code> deb yozing {cfg.owner_chat ? <b>— ✅ ulangan</b> : <span className="muted">(hali ulanmagan)</span>}.</span>
+          <span>2) Kino videosini botga yuboring, sarlavhaga <code>kod | nom | tavsif</code> yozing (kod ixtiyoriy). Bot uni o‘zida saqlaydi va kod yozilganda yuboradi.</span>
+        </div>
         <form action={addMovie.bind(null, id)} className="stack">
           <div className="row" style={{ flexWrap: "wrap" }}>
             <input className="input" name="code" placeholder="Kod (bo‘sh = avtomatik 1,2,3…)" style={{ maxWidth: 200 }} maxLength={30} />
             <input className="input" name="title" placeholder="Kino nomi" required maxLength={80} style={{ flex: 1, minWidth: 160 }} />
           </div>
-          <input className="input" name="url" placeholder="Kanal posti havolasi: https://t.me/kanalim/12" maxLength={480} />
+          <input className="input" name="url" placeholder="Yoki kanal posti havolasi: https://t.me/kanalim/12" maxLength={480} />
           <textarea className="input" name="body" placeholder="Qisqa tavsif (ixtiyoriy)" maxLength={500} />
           <button className="btn primary" style={{ alignSelf: "start" }}>+ Kino qo‘shish</button>
         </form>
+        </>) : <p className="small muted">🔒 Kino joylash yopiq: avval yuqorida kanalni tasdiqlang.</p>}
         {of("movie").map((x) => <div key={x.id} className="row between small"><span><b>{x.code}</b> — {x.title}{x.url ? " 🔗" : ""}</span>{del(x)}</div>)}
         <form action={saveContent.bind(null, id)} className="stack"><label className="field">Kino topilmaganda javob<input className="input" name="not_found" defaultValue={cfg.not_found ?? ""} maxLength={300} placeholder="Bunday kino topilmadi. Kodni tekshiring." /></label><button className="btn sm" style={{ alignSelf: "start" }}>Saqlash</button></form>
       </>)}

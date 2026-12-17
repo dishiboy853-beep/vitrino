@@ -2,17 +2,13 @@
 import { useActionState, useState } from "react";
 import { createBot, type BfState } from "@/features/botstudio/actions";
 
-const KINDS: [string, string][] = [
-  ["movie", "🎬 Kino bot (kod yuborilsa kino chiqadi)"], ["miniapp", "📱 Mini App bot (Telegram ichida ilova/katalog)"],
-  ["sales", "Savdo boti"], ["shop", "Internet do‘kon boti"], ["orders", "Buyurtma qabul qilish boti"], ["payment", "To‘lov boti"], ["support", "Mijozlar bilan aloqa boti"],
-  ["auto", "Avtomatlashtirilgan xizmat boti"], ["ai", "AI chatbot"], ["personal", "Shaxsiy bot"], ["other", "Boshqa turdagi bot"],
-];
+const KINDS: [string, string][] = [["movie", "🎬 Kino bot (kod yuborilsa kino chiqadi; menyu yoki Mini App rejimi)"]];
 const TITLES = ["Nom", "Tur", "Tavsif", "Token", "Tasdiqlash"];
 
 export function BotWizard() {
   const [st, act, pending] = useActionState<BfState, FormData>(createBot, {});
   const [step, setStep] = useState(0);
-  const [v, setV] = useState({ name: "", kind: "", description: "", token: "" });
+  const [v, setV] = useState({ name: "", kind: "movie", description: "", token: "" });
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [k]: e.target.value }));
   const can = [v.name.trim().length >= 2, !!v.kind, true, /^\d{6,12}:[A-Za-z0-9_-]{30,50}$/.test(v.token.trim()), true][step];
   return (
