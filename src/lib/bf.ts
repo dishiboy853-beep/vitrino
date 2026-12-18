@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
 import { sb } from "./supabase";
 import { tg } from "./telegram";
 
-export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: "menu" | "miniapp"; movie_channel?: string; channel_ok?: boolean; channel_title?: string; flow?: { step: string; file?: string; title?: string; code?: string } | null };
+export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: "menu" | "miniapp"; movie_channel?: string; channel_ok?: boolean; channel_title?: string; helpers?: number[]; flow?: { step: string; file?: string; title?: string; code?: string } | null };
 export type BfItem = { id: string; bot_id: string; kind: "button" | "movie" | "item"; code: string | null; title: string; body: string; url: string | null; price: string | null; sort: number };
 export type BfStatus = "pending" | "trial" | "active" | "expired" | "rejected";
 export type BfBot = {
@@ -69,6 +69,8 @@ export async function patchConfig(botId: string, patch: Partial<BotConfig>) {
 // Egasini bot bilan bog'lash kodi (botga /owner KOD yoziladi)
 export const ownerCode = (secret: string) => createHash("sha256").update(`owner:${secret}`).digest("hex").slice(0, 8).toUpperCase();
 export const CHANNEL_RE = /^@[A-Za-z0-9_]{4,32}$/;
+// Majburiy obuna kanallari: "@a, @b, @c" (ko'pi bilan 3 ta)
+export const parseChannels = (v: string | undefined) => (v ?? "").split(/[\s,;]+/).map((x) => x.replace(/^https?:\/\/t\.me\//, "@").replace(/\/.*$/, "")).filter((x) => CHANNEL_RE.test(x)).slice(0, 3);
 export const WATERMARK = "⚡ VITRINO.UZ";
 
 export async function getToken(botId: string): Promise<string | null> {

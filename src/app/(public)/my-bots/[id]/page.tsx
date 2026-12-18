@@ -155,8 +155,8 @@ function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: st
             </select></label>
           <p className="small muted">Ikkala rejimda ham kod bilan kino chiqadi va majburiy obuna ishlaydi. Mini App VITRINO tizimida ochiladi va «⚡ VITRINO.UZ» belgisi chiqadi.</p>
           <button className="btn sm" style={{ alignSelf: "start" }}>Rejimni saqlash</button></form>
-        <form action={saveContent.bind(null, id)} className="stack"><label className="field">🔒 Majburiy obuna kanali (ixtiyoriy)<input className="input" name="force_channel" defaultValue={cfg.force_channel ?? ""} placeholder="@kanalim" maxLength={40} /></label>
-          <p className="small muted">Botni shu kanalga <b>administrator</b> qiling. Foydalanuvchi a’zo bo‘lmasa, kino yuborilmaydi va kanalga o‘tish tugmasi chiqadi.</p><button className="btn sm" style={{ alignSelf: "start" }}>Saqlash</button></form>
+        <form action={saveContent.bind(null, id)} className="stack"><label className="field">🔒 Majburiy obuna kanallari (ixtiyoriy, 3 tagacha)<input className="input" name="force_channel" defaultValue={cfg.force_channel ?? ""} placeholder="@kanal1, @kanal2" maxLength={120} /></label>
+          <p className="small muted">Botni har bir kanalga <b>administrator</b> qiling. (Botning o‘zidan ham sozlash mumkin: 🛠 Egasi paneli → 🔒 Majburiy obuna.) Foydalanuvchi a’zo bo‘lmasa, kino yuborilmaydi va kanalga o‘tish tugmasi chiqadi.</p><button className="btn sm" style={{ alignSelf: "start" }}>Saqlash</button></form>
         {views.length > 0 && <div className="card stack small" style={{ gap: 4 }}><b>📊 Kino statistikasi — {views.length} ta ko‘rish (oxirgi 2000)</b>{top.map(([k, n]) => <span key={k}>{k} — {n} marta</span>)}</div>}
         {cfg.channel_ok ? (<>
           <MovieUpload id={id} />

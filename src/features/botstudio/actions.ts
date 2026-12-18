@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { allow } from "@/lib/auth";
 import { getCustomer } from "@/lib/customer";
-import { applyMenu, CHANNEL_RE, enabledKinds, getConfig, patchConfig, BOT_COLS, KINDS, TOKEN_RE, UUID, audit, decrypt, encrypt, getSettings, hookOff, hookOn, isLive, log, newSecret, notify, enforceExpiry, type BfBot } from "@/lib/bf";
+import { applyMenu, CHANNEL_RE, parseChannels, enabledKinds, getConfig, patchConfig, BOT_COLS, KINDS, TOKEN_RE, UUID, audit, decrypt, encrypt, getSettings, hookOff, hookOn, isLive, log, newSecret, notify, enforceExpiry, type BfBot } from "@/lib/bf";
 import { sb } from "@/lib/supabase";
 import { notifyAdmins, tg, tgUpload } from "@/lib/telegram";
 
@@ -203,9 +203,9 @@ export async function deleteItem(id: string, itemId: string) {
 }
 export async function saveContent(id: string, form: FormData) {
   const o = await own(id); if (!o || !KIND_OF[o.bot.kind]) return;
-  const contact = text(form, "app_contact", 200), ch = text(form, "force_channel", 40).replace(/^https?:\/\/t\.me\//, "@");
+  const contact = text(form, "app_contact", 200), chRaw = text(form, "force_channel", 120), chList = parseChannels(chRaw), ch = chList.join(", ");
   if (contact && !HTTPS.test(contact)) return back(id, "Aloqa havolasi https:// yoki https://t.me/… bo‘lsin.", true);
-  if (ch && !CHANNEL_RE.test(ch)) return back(id, "Kanal @username ko‘rinishida bo‘lsin (masalan @kanalim).", true);
+  if (chRaw.trim() && (!chList.length || chRaw.split(/[\s,;]+/).filter(Boolean).length > 3)) return back(id, "Kanallar @username ko‘rinishida, vergul bilan (3 tagacha): @kanal1, @kanal2", true);
   const cur = await getConfig(id);
   const val = (k: string, max: number) => (form.has(k) ? text(form, k, max) : undefined);
   const patch = { app_title: val("app_title", 60), app_about: val("app_about", 600), app_contact: form.has("app_contact") ? contact : undefined, not_found: val("not_found", 300), force_channel: form.has("force_channel") ? ch : undefined, movie_mode: form.has("movie_mode") ? (text(form, "movie_mode", 8) === "miniapp" ? "miniapp" : "menu") as "menu" | "miniapp" : undefined };

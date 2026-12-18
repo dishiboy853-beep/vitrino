@@ -213,3 +213,11 @@ set role service_role;
 insert into public.analytics_events (event, path) values ('visit', '/'), ('page_view', '/'), ('page_view', '/a');
 select public.t_ok((select visitors from public.visit_stats()) = 1 and (select views from public.visit_stats()) >= 2, 'tashrif va ko''rishlar to''g''ri sanaladi');
 reset role;
+
+-- 0018: sevimlilar
+set role anon;
+select public.t_denied('select * from public.bf_favs', 'anon sevimlilarni ko''ra olmaydi');
+select public.t_denied('insert into public.bf_favs (bot_id, chat_id, code) values (gen_random_uuid(), 1, ''x'')', 'anon sevimli qo''sha olmaydi');
+set role authenticated;
+select public.t_denied('select * from public.bf_favs', 'authenticated ham sevimlilarni ko''ra olmaydi');
+reset role;
