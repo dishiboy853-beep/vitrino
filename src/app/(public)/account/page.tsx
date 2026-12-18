@@ -9,7 +9,7 @@ import { statusText } from "@/config/status";
 import { customerLogout, markNoticeRead } from "@/features/customer/actions";
 import { getCustomer } from "@/lib/customer";
 import { list } from "@/lib/supabase";
-import { KINDS, STATUS_TEXT, leftText, money, type BfBot } from "@/lib/bf";
+import { KINDS, STATUS_TEXT, getSettings, trialText, leftText, money, type BfBot } from "@/lib/bf";
 
 export const metadata: Metadata = { title: "Hisobim", robots: { index: false } };
 
@@ -102,7 +102,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <div className="badges" aria-label="Yutuqlar">{badges.map(([i, t, on]) => <span key={t} className={on ? "bdg on" : "bdg"} title={on ? "Olingan" : "Hali olinmagan"}>{i} {t}</span>)}</div>
 
       <h2 className="h2" id="botlar">Mening botlarim</h2>
-      {myBots.length === 0 ? <div className="card stack"><p className="empty">Telegram botingiz yo‘q. 24 soat bepul sinab ko‘ring.</p><Link href="/my-bots/new" className="btn primary" style={{ alignSelf: "start" }}>🤖 Bot yaratish</Link></div> : (
+      {myBots.length === 0 ? <div className="card stack"><p className="empty">Telegram botingiz yo‘q. {trialText((await getSettings()).trial_hours).replace("lik", "")} bepul sinab ko‘ring.</p><Link href="/my-bots/new" className="btn primary" style={{ alignSelf: "start" }}>🤖 Bot yaratish</Link></div> : (
         <div className="grid-2">{myBots.slice(0, 4).map((b) => (
           <Link key={b.id} href={`/my-bots/${b.id}`} className="card hover stack" style={{ gap: 6 }}>
             <div className="row between"><b>{b.name}</b><span className="badge">{b.running ? "🟢 Ishlayapti" : "⏸ To‘xtagan"}</span></div>

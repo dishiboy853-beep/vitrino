@@ -221,3 +221,15 @@ select public.t_denied('insert into public.bf_favs (bot_id, chat_id, code) value
 set role authenticated;
 select public.t_denied('select * from public.bf_favs', 'authenticated ham sevimlilarni ko''ra olmaydi');
 reset role;
+
+-- 0019: kino ko'rishlari statistikasi
+set role anon;
+select public.t_denied('select * from public.bf_views', 'anon ko''rishlarni ko''ra olmaydi');
+select public.t_denied('select public.bf_movie_stats(gen_random_uuid())', 'anon statistika funksiyasini chaqira olmaydi');
+select public.t_denied('select public.bf_cleanup()', 'anon jurnalni tozalay olmaydi');
+set role authenticated;
+select public.t_denied('select public.bf_movie_stats(gen_random_uuid())', 'authenticated ham statistika funksiyasini chaqira olmaydi');
+reset role;
+set role service_role;
+select public.t_ok((select (public.bf_movie_stats(gen_random_uuid())->>'total')::int) = 0, 'service_role statistikani oladi');
+reset role;

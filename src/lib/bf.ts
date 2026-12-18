@@ -13,7 +13,7 @@ export type BfBot = {
 export const BOT_COLS = "id,user_id,name,kind,description,username,status,running,reject_reason,welcome,auto_reply,trial_started_at,trial_ends_at,paid_until,created_at,deleted_at";
 export type BfPlan = { id: string; name: string; price: number; days: number; features: string[]; active: boolean; sort: number };
 export type BfSettings = { trial_hours: number; max_bots: number; pay_info: string };
-export const BF_DEFAULTS: BfSettings = { trial_hours: 24, max_bots: 3, pay_info: "" };
+export const BF_DEFAULTS: BfSettings = { trial_hours: 168, max_bots: 3, pay_info: "" };
 
 // Hozircha faqat kino bot yaratiladi; boshqalari keyin bosqichma-bosqich qo'shiladi (mavjud botlar ishlayveradi).
 // Keyinroq Vercel'da BF_KINDS=movie,miniapp,... deb yoqiladi (kodni o'zgartirmasdan).
@@ -44,6 +44,8 @@ export function decrypt(b64: string): string | null {
 export const secretEq = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 export const newSecret = () => randomBytes(24).toString("hex");
 
+// Sinov muddati matni sozlamadan olinadi: 168 soat → "7 kunlik", 36 soat → "36 soatlik"
+export const trialText = (h: number) => (h % 24 === 0 ? `${h / 24} kunlik` : `${h} soatlik`);
 export async function getSettings(): Promise<BfSettings> {
   try {
     const r = await sb("/rest/v1/site_settings?select=value&key=eq.bf&scope=eq.published", { service: true });
@@ -138,3 +140,10 @@ export function leftText(iso: string | null): string {
 }
 export const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent", dateStyle: "medium", timeStyle: "short" }) : "—");
 export const money = (n: number) => `${n.toLocaleString("ru-RU")} so‘m`;
+
+export type MovieStats = { total: number; d1: number; d7: number; top: { code: string; n: number }[] };
+export async function movieStats(botId: string): Promise<MovieStats> {
+  const r = await sb("/rest/v1/rpc/bf_movie_stats", { service: true, method: "POST", body: JSON.stringify({ p_bot: botId }) }).catch(() => null);
+  const j = r?.ok ? ((await r.json().catch(() => null)) as Partial<MovieStats> | null) : null;
+  return { total: Number(j?.total ?? 0), d1: Number(j?.d1 ?? 0), d7: Number(j?.d7 ?? 0), top: Array.isArray(j?.top) ? j!.top.map((x) => ({ code: String(x.code), n: Number(x.n) })) : [] };
+}

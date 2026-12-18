@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { allow } from "@/lib/auth";
 import { getCustomer } from "@/lib/customer";
-import { applyMenu, CHANNEL_RE, parseChannels, enabledKinds, getConfig, patchConfig, BOT_COLS, KINDS, TOKEN_RE, UUID, audit, decrypt, encrypt, getSettings, hookOff, hookOn, isLive, log, newSecret, notify, enforceExpiry, type BfBot } from "@/lib/bf";
+import { applyMenu, CHANNEL_RE, parseChannels, enabledKinds, getConfig, patchConfig, BOT_COLS, KINDS, TOKEN_RE, UUID, audit, decrypt, encrypt, getSettings, trialText, hookOff, hookOn, isLive, log, newSecret, notify, enforceExpiry, type BfBot } from "@/lib/bf";
 import { sb } from "@/lib/supabase";
 import { notifyAdmins, tg, tgUpload } from "@/lib/telegram";
 
@@ -43,7 +43,7 @@ export async function createBot(_: BfState, form: FormData): Promise<BfState> {
   if (!res.ok) return { message: "Bot saqlanmadi. 0010 SQL ishga tushirilganini tekshiring yoki keyinroq urinib ko‘ring." };
   const [row] = (await res.json()) as { id: string }[];
   await log(row.id, "info", "Bot yaratildi, admin tasdig‘i kutilmoqda");
-  await notify(c.id, `«${name}» yaratildi`, "Admin tasdiqlagach 24 soatlik bepul sinov boshlanadi.", `/my-bots/${row.id}`);
+  await notify(c.id, `«${name}» yaratildi`, `Admin tasdiqlagach ${trialText((await getSettings()).trial_hours)} bepul sinov boshlanadi.`, `/my-bots/${row.id}`);
   await notifyAdmins(`🤖 Bot Factory: yangi bot «${name}» (${KINDS[kind]}) — tasdiq kutilmoqda. /admin/bot-orders`);
   revalidatePath("/my-bots");
   redirect(`/my-bots/${row.id}?ok=${encodeURIComponent("Bot yaratildi. Admin tasdiqlashini kuting.")}`);

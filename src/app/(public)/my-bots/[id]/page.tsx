@@ -5,7 +5,7 @@ import { LiveRefresh } from "@/components/layout/live-refresh";
 import { MovieUpload } from "@/components/forms/movie-upload";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { applyTemplate, broadcastToSubs, addButton, addCatalogItem, addMovie, deleteItem, saveContent, saveOwnerId, verifyChannel, cancelPayment, deleteMyBot, replaceToken, submitPayment, toggleRun, updateBot } from "@/features/botstudio/actions";
-import { ownerCode, BOT_COLS, KINDS, getConfig, miniAppUrl, type BfItem, STATUS_TEXT, UUID, enforceExpiry, fmtDate, getSettings, isLive, leftText, money, type BfBot, type BfPlan } from "@/lib/bf";
+import { ownerCode, BOT_COLS, KINDS, getConfig, miniAppUrl, type BfItem, STATUS_TEXT, UUID, enforceExpiry, fmtDate, getSettings, movieStats, type MovieStats, trialText, isLive, leftText, money, type BfBot, type BfPlan } from "@/lib/bf";
 import { getCustomer } from "@/lib/customer";
 import { count, list } from "@/lib/supabase";
 
@@ -23,8 +23,8 @@ export default async function BotPage({ params, searchParams }: { params: Promis
   const [bot] = await list<BfBot>(`bf_bots?select=${BOT_COLS}&id=eq.${id}&user_id=eq.${c.id}&deleted_at=is.null`, { service: true });
   if (!bot) return notFound();
   const [{ webhook_secret: secretOf } = { webhook_secret: "" }] = await list<{ webhook_secret: string }>(`bf_bots?select=webhook_secret&id=eq.${id}&user_id=eq.${c.id}`, { service: true });
-  const [views, items, cfg, logs, pays, plans, s, msgs, m24, m7, subs, subsBlocked] = await Promise.all([
-    bot.kind === "movie" ? list<{ message: string }>(`bf_logs?select=message&bot_id=eq.${id}&level=eq.msg&message=like.kino:*&order=created_at.desc&limit=2000`, { service: true }) : Promise.resolve([] as { message: string }[]),
+  const [stats, items, cfg, logs, pays, plans, s, msgs, m24, m7, subs, subsBlocked] = await Promise.all([
+    bot.kind === "movie" ? movieStats(id) : Promise.resolve({ total: 0, d1: 0, d7: 0, top: [] } as MovieStats),
     list<BfItem>(`bf_items?select=*&bot_id=eq.${id}&order=sort.asc,created_at.asc&limit=400`, { service: true }), getConfig(id),
     list<{ id: number; level: string; message: string; created_at: string }>(`bf_logs?select=id,level,message,created_at&bot_id=eq.${id}&level=neq.msg&order=created_at.desc&limit=15`, { service: true }),
     list<Pay>(`bf_payments?select=id,plan_name,amount,status,reject_reason,created_at&bot_id=eq.${id}&order=created_at.desc&limit=8`, { service: true }),
@@ -44,7 +44,7 @@ export default async function BotPage({ params, searchParams }: { params: Promis
       <div className="card stack">
         <div className="row between"><h1 className="h2">{bot.name}</h1><span className="badge">{bot.running ? "🟢 Ishlayapti" : "⏸ To‘xtagan"}</span></div>
         <p className="muted small">{KINDS[bot.kind] ?? bot.kind}{bot.username ? <> · <a className="link" href={`https://t.me/${bot.username}`} target="_blank" rel="noreferrer">@{bot.username}</a></> : null} · {STATUS_TEXT[bot.status]}</p>
-        {bot.status === "pending" && <p>⏳ Admin botingizni tekshirmoqda. Tasdiqlangach 24 soatlik bepul sinov avtomatik boshlanadi.</p>}
+        {bot.status === "pending" && <p>⏳ Admin botingizni tekshirmoqda. Tasdiqlangach {trialText(s.trial_hours)} bepul sinov avtomatik boshlanadi.</p>}
         {bot.status === "rejected" && <p role="alert">❌ Bot rad etildi{bot.reject_reason ? `: ${bot.reject_reason}` : ""}.</p>}
         {(bot.status === "trial" || bot.status === "active") && <p><b>{bot.status === "trial" ? "Sinov" : "Obuna"}:</b> {leftText(end)} <span className="muted small">(tugash: {fmtDate(end)})</span></p>}
         {bot.status === "expired" && <p role="alert">⏰ Muddat tugadi, bot to‘xtatilgan. Davom ettirish uchun quyida tarif tanlab to‘lov qiling.</p>}
@@ -72,7 +72,7 @@ export default async function BotPage({ params, searchParams }: { params: Promis
               <span>{PAY[p.status]}{p.reject_reason ? ` — ${p.reject_reason}` : ""} {(p.status === "pending" || p.status === "reviewing") && <form action={cancelPayment.bind(null, id, p.id)} style={{ display: "inline" }}><button className="link">bekor qilish</button></form>}</span></div>))}
         </div>)}
 
-      <Content id={id} kind={bot.kind} items={items} cfg={cfg} views={views.map((v) => v.message.slice(5))} secret={ownerCode(secretOf)} />
+      <Content id={id} kind={bot.kind} items={items} cfg={cfg} stats={stats} secret={ownerCode(secretOf)} />
 
       <div className="card stack">
         <h2 className="h3">📣 Obunachilarga xabar</h2>
@@ -110,8 +110,7 @@ export default async function BotPage({ params, searchParams }: { params: Promis
   );
 }
 
-function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: string; items: BfItem[]; cfg: { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: string; movie_channel?: string; channel_ok?: boolean; channel_title?: string }; views: string[]; secret: string }) {
-  const top = Object.entries(views.reduce<Record<string, number>>((a, v) => ((a[v] = (a[v] ?? 0) + 1), a), {})).sort((x, y) => y[1] - x[1]).slice(0, 5);
+function Content({ id, kind, items, cfg, stats, secret }: { id: string; kind: string; items: BfItem[]; cfg: { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: string; movie_channel?: string; channel_ok?: boolean; channel_title?: string }; stats: MovieStats; secret: string }) {
   const of = (k: BfItem["kind"]) => items.filter((x) => x.kind === k);
   const del = (x: BfItem) => <form action={deleteItem.bind(null, id, x.id)}><button className="link small">o‘chirish</button></form>;
   return (
@@ -157,7 +156,7 @@ function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: st
           <button className="btn sm" style={{ alignSelf: "start" }}>Rejimni saqlash</button></form>
         <form action={saveContent.bind(null, id)} className="stack"><label className="field">🔒 Majburiy obuna kanallari (ixtiyoriy, 3 tagacha)<input className="input" name="force_channel" defaultValue={cfg.force_channel ?? ""} placeholder="@kanal1, @kanal2" maxLength={120} /></label>
           <p className="small muted">Botni har bir kanalga <b>administrator</b> qiling. (Botning o‘zidan ham sozlash mumkin: 🛠 Egasi paneli → 🔒 Majburiy obuna.) Foydalanuvchi a’zo bo‘lmasa, kino yuborilmaydi va kanalga o‘tish tugmasi chiqadi.</p><button className="btn sm" style={{ alignSelf: "start" }}>Saqlash</button></form>
-        {views.length > 0 && <div className="card stack small" style={{ gap: 4 }}><b>📊 Kino statistikasi — {views.length} ta ko‘rish (oxirgi 2000)</b>{top.map(([k, n]) => <span key={k}>{k} — {n} marta</span>)}</div>}
+        {stats.total > 0 && <div className="card stack small" style={{ gap: 4 }}><b>📊 Kino statistikasi — {stats.total} ta ko‘rish (bugun {stats.d1}, 7 kun {stats.d7})</b>{stats.top.map((x) => <span key={x.code}>{x.code} — {x.n} marta</span>)}</div>}
         {cfg.channel_ok ? (<>
           <MovieUpload id={id} />
         <div className="card stack small" style={{ gap: 6 }}>

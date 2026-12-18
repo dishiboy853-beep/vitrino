@@ -16,7 +16,7 @@ async function load(id: string) {
   return b ? { b, token: decrypt(b.token_enc) } : null;
 }
 
-// Tasdiqlash = 24 soatlik sinovni boshlash (vaqt serverda yoziladi, mijoz o'zgartira olmaydi).
+// Tasdiqlash = sozlamadagi muddatli (trial_hours) sinovni boshlash (vaqt serverda yoziladi, mijoz o'zgartira olmaydi).
 export async function approveBot(id: string) {
   const a = await requireAdmin(); const o = await load(id);
   if (!o || o.b.status !== "pending") return done("Bot topilmadi yoki allaqachon ko‘rib chiqilgan.", true);

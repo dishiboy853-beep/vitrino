@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CustomerLogin } from "@/components/forms/customer-login";
 import { LiveRefresh } from "@/components/layout/live-refresh";
-import { BOT_COLS, KINDS, STATUS_TEXT, enforceExpiry, leftText, type BfBot } from "@/lib/bf";
+import { BOT_COLS, KINDS, STATUS_TEXT, enforceExpiry, getSettings, trialText, leftText, type BfBot } from "@/lib/bf";
 import { getCustomer } from "@/lib/customer";
 import { list } from "@/lib/supabase";
 import { readNotices } from "@/features/botstudio/actions";
@@ -32,7 +32,7 @@ export default async function MyBots() {
         <div className="kpi"><b>{n((b) => b.status === "trial")}</b><span>Sinovda</span></div>
         <div className="kpi"><b>{pays.length}</b><span>To‘lov kutilmoqda</span></div>
       </div>
-      {bots.length === 0 && <div className="card stack"><b>Hali botingiz yo‘q</b><p className="muted">Birinchi Telegram botingizni yarating: 24 soat bepul sinab ko‘ring.</p><Link href="/my-bots/new" className="btn primary" style={{ alignSelf: "start" }}>Bot yaratish</Link></div>}
+      {bots.length === 0 && <div className="card stack"><b>Hali botingiz yo‘q</b><p className="muted">Birinchi Telegram botingizni yarating: {trialText((await getSettings()).trial_hours).replace("lik", "")} bepul sinab ko‘ring.</p><Link href="/my-bots/new" className="btn primary" style={{ alignSelf: "start" }}>Bot yaratish</Link></div>}
       <div className="grid-2">
         {bots.map((b) => (
           <Link key={b.id} href={`/my-bots/${b.id}`} className="card stack" style={{ gap: 6 }}>

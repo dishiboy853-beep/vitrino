@@ -5,7 +5,7 @@ import { createBot, type BfState } from "@/features/botstudio/actions";
 const KINDS: [string, string][] = [["movie", "🎬 Kino bot (kod yuborilsa kino chiqadi; menyu yoki Mini App rejimi)"]];
 const TITLES = ["Nom", "Tur", "Tavsif", "Token", "Tasdiqlash"];
 
-export function BotWizard() {
+export function BotWizard({ trial = "7 kunlik" }: { trial?: string }) {
   const [st, act, pending] = useActionState<BfState, FormData>(createBot, {});
   const [step, setStep] = useState(0);
   const [v, setV] = useState({ name: "", kind: "movie", description: "", token: "" });
@@ -33,7 +33,7 @@ export function BotWizard() {
       </div>
       <div hidden={step !== 4} className="stack small">
         <p><b>Tekshiring:</b> «{v.name}» · {KINDS.find(([k]) => k === v.kind)?.[1]}</p>
-        <p className="muted">Bot yaratilgach admin tasdiqlaydi, shundan keyin 24 soatlik bepul sinov boshlanadi. Sinov tugagach bot to‘xtaydi va davom ettirish uchun to‘lov kerak bo‘ladi.</p>
+        <p className="muted">Bot yaratilgach admin tasdiqlaydi, shundan keyin {trial} bepul sinov boshlanadi. Sinov tugagach bot to‘xtaydi va davom ettirish uchun to‘lov kerak bo‘ladi.</p>
       </div>
       {st.message && <p className="toast error" role="alert">{st.message}</p>}
       <div className="row between">

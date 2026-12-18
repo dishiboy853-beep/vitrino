@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { allow } from "@/lib/auth";
-import { CHANNEL_RE, parseChannels, WATERMARK, ownerCode, patchConfig, UUID, decrypt, enforceExpiry, getConfig, hookOff, isLive, log, miniAppUrl, secretEq, type BfBot, type BfItem, type BotConfig } from "@/lib/bf";
+import { CHANNEL_RE, movieStats, parseChannels, WATERMARK, ownerCode, patchConfig, UUID, decrypt, enforceExpiry, getConfig, hookOff, isLive, log, miniAppUrl, secretEq, type BfBot, type BfItem, type BotConfig } from "@/lib/bf";
 import { sb } from "@/lib/supabase";
 import { tg } from "@/lib/telegram";
 
@@ -113,10 +113,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (t === B.stat) {
       const sr = await sb(`/rest/v1/bf_subscribers?select=chat_id&bot_id=eq.${id}&limit=5000`, { service: true });
       const n = sr.ok ? ((await sr.json()) as unknown[]).length : 0;
-      const vr = await sb(`/rest/v1/bf_logs?select=message&bot_id=eq.${id}&level=eq.msg&message=like.kino:*&order=created_at.desc&limit=2000`, { service: true });
-      const views = vr.ok ? ((await vr.json()) as { message: string }[]).map((x) => x.message.slice(5)) : [];
-      const top = Object.entries(views.reduce<Record<string, number>>((a, v) => ((a[v] = (a[v] ?? 0) + 1), a), {})).sort((x, y) => y[1] - x[1]).slice(0, 5);
-      await say(`📊 Statistika\n👥 Obunachilar: ${n}\n🎬 Kinolar: ${items.filter((x) => x.kind === "movie").length}\n👁 Ko‘rishlar: ${views.length}${top.length ? "\n\n🔥 Eng ko‘p ko‘rilgan:\n" + top.map(([k, c]) => `${k} — ${c} marta`).join("\n") : ""}`, PANEL); return true;
+      const ms = await movieStats(id);
+      await say(`📊 Statistika\n👥 Obunachilar: ${n}\n🎬 Kinolar: ${items.filter((x) => x.kind === "movie").length}\n👁 Ko‘rishlar: ${ms.total} (bugun ${ms.d1}, 7 kun ${ms.d7})${ms.top.length ? "\n\n🔥 Eng ko‘p ko‘rilgan:\n" + ms.top.map((x) => `${x.code} — ${x.n} marta`).join("\n") : ""}`, PANEL); return true;
     }
     // --- ommaviy xabar ---
     // --- majburiy obuna (2-3 kanal) ---
@@ -288,7 +286,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       }
     }
     if (m) {
-      await log(id, "msg", `kino:${m.code ?? m.title}`);
+      await sb("/rest/v1/bf_views", { service: true, method: "POST", body: JSON.stringify({ bot_id: id, code: String(m.code ?? m.title).slice(0, 80), chat_id: chat }) }).catch(() => null);
+      if (Math.random() < 0.003) await sb("/rest/v1/rpc/bf_cleanup", { service: true, method: "POST", body: "{}" }).catch(() => null);
       if (m.code) await sb(`/rest/v1/bf_subscribers?bot_id=eq.${id}&chat_id=eq.${chat}`, { service: true, method: "PATCH", body: JSON.stringify({ last_code: m.code }) }).catch(() => null);
       // Kino ostidagi zamonaviy tugmalar: keyingi qism, saqlash, ulashish, kanal
       const sm = m.code?.match(/^(.*)_(\d+)$/), nx = sm ? byCode(`${sm[1]}_${Number(sm[2]) + 1}`.toLowerCase()) : undefined;
