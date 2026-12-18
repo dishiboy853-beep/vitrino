@@ -330,3 +330,19 @@ export async function finalizeMovie(id: string, path: string, meta: { title: str
   await log(id, "info", `Kino yuklandi: ${title}`); revalidatePath(`/my-bots/${id}`);
   return { ok: true, message: `✅ «${title}» saqlandi. Kod: ${code}` };
 }
+
+// ---------- Bot egasi: Telegram ID saytdan kiritiladi (kod yozish shart emas) ----------
+export async function saveOwnerId(id: string, form: FormData) {
+  const o = await own(id); if (!o) return;
+  if (!(await allow(`bfowner:${o.c.id}`, 15, 600))) return back(id, "Juda ko‘p urinish. Biroz kuting.", true);
+  const raw = text(form, "owner_id", 20);
+  if (!/^\d{5,15}$/.test(raw)) return back(id, "Telegram ID faqat raqamlardan iborat bo‘lsin (5–15 raqam).", true);
+  await patchConfig(id, { owner_chat: Number(raw) });
+  await log(id, "info", "Bot egasi ulandi");
+  let note = "";
+  if (o.token) {
+    const r = await tg(o.token, "sendMessage", { chat_id: Number(raw), text: `✅ Siz «${o.bot.name}» botining egasisiz.\n\n/start ni bosing va «🛠 Egasi paneli» orqali botni boshqaring.` });
+    if (!r.ok) note = " Eslatma: avval Telegram’da botingizga kirib /start bosing, shunda xabar kela boshlaydi.";
+  }
+  revalidatePath(`/my-bots/${id}`); return back(id, "Bot egasi saqlandi ✅." + note);
+}

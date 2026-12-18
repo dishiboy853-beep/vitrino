@@ -103,3 +103,6 @@ Botga `/owner KOD` yozing, so'ng `/start` → «🛠 Egasi paneli».
 - 📺 Kanalni ulash: @kanal yozasiz, bot admin ekanini tekshiradi.
 - ➕ Kino qo'shish: video → nom → kod (yoki avtomatik) → tavsif. Tez usul: videoga «kod | nom | tavsif» sarlavha.
 - 📋 Kinolarim, /del KOD, 📊 Statistika, 📢 Xabar yuborish, ❌ Bekor qilish.
+
+## Bot egasi: Telegram ID saytdan
+Mening botlarim → bot → «Bot egasi — Telegram ID» ga o'z ID raqamingizni yozing (ID: botga `/id` yozing yoki @userinfobot). `/owner KOD` endi shart emas (zaxira sifatida ishlaydi).

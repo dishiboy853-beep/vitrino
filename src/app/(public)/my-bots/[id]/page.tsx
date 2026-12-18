@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { LiveRefresh } from "@/components/layout/live-refresh";
 import { MovieUpload } from "@/components/forms/movie-upload";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { applyTemplate, broadcastToSubs, addButton, addCatalogItem, addMovie, deleteItem, saveContent, verifyChannel, cancelPayment, deleteMyBot, replaceToken, submitPayment, toggleRun, updateBot } from "@/features/botstudio/actions";
+import { applyTemplate, broadcastToSubs, addButton, addCatalogItem, addMovie, deleteItem, saveContent, saveOwnerId, verifyChannel, cancelPayment, deleteMyBot, replaceToken, submitPayment, toggleRun, updateBot } from "@/features/botstudio/actions";
 import { ownerCode, BOT_COLS, KINDS, getConfig, miniAppUrl, type BfItem, STATUS_TEXT, UUID, enforceExpiry, fmtDate, getSettings, isLive, leftText, money, type BfBot, type BfPlan } from "@/lib/bf";
 import { getCustomer } from "@/lib/customer";
 import { count, list } from "@/lib/supabase";
@@ -119,19 +119,23 @@ function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: st
       <h2 className="h3">Bot mazmuni va sozlash</h2>
       <p className="small muted">Sinov paytida ham, tasdiqdan oldin ham sozlashingiz mumkin. O‘zgarishlar bot ishlayotgan bo‘lsa darhol kuchga kiradi.</p>
 
-      {kind !== "movie" && (
-        <div className="card stack small" style={{ gap: 4 }}>
-          <b>🔔 Xabarlar sizning Telegramingizga keladi</b>
-          <span>Botingizga <code>/owner {secret}</code> deb yozing {cfg.owner_chat ? <b>— ✅ ulangan</b> : <span className="muted">(hali ulanmagan)</span>}. Shundan so‘ng: yangi obunachi va foydalanuvchilarning har bir xabari sizga keladi; shu xabarga <b>reply</b> qilsangiz, javob foydalanuvchiga ketadi. <code>/stats</code> — obunachilar soni.</span>
-        </div>
-      )}
+      <div className="card stack small" style={{ gap: 6 }}>
+        <b>👤 Bot egasi — Telegram ID</b>
+        <span>O‘z Telegram ID raqamingizni yozing. Shundan so‘ng botingiz sizni egasi deb taniydi: <code>/start</code> → «🛠 Egasi paneli» chiqadi, yangi obunachi va xabarlar sizga keladi. Kod yozish shart emas.</span>
+        <span className="muted">ID ni bilmasangiz: botingizga <code>/id</code> deb yozing yoki Telegram’da @userinfobot ga <code>/start</code> yuboring.</span>
+        <form action={saveOwnerId.bind(null, id)} className="row" style={{ flexWrap: "wrap" }}>
+          <input className="input" name="owner_id" inputMode="numeric" pattern="[0-9]{5,15}" defaultValue={cfg.owner_chat ?? ""} placeholder="Masalan: 123456789" style={{ flex: 1, minWidth: 180 }} required />
+          <button className="btn primary">Saqlash</button>
+        </form>
+        {cfg.owner_chat ? <b>✅ Egasi ulangan: {cfg.owner_chat}</b> : <span className="muted">⬜ Hali ulanmagan</span>}
+      </div>
 
       {kind === "movie" && (<>
         <h3 className="small"><b>🎬 Kinolar ({of("movie").length})</b></h3>
         <p className="small muted">Foydalanuvchi botga <b>kod</b> (yoki kino nomi) yozadi — bot kinoni yuboradi. Kinoni yuborish uchun: kinoni o‘z Telegram kanalingizga joylang, <b>botni o‘sha kanalga administrator qiling</b> va post havolasini (masalan <code>https://t.me/kanalim/12</code>) qo‘ying. Bot uni foydalanuvchiga nusxalab yuboradi. Havola qo‘ymasangiz, faqat nom va tavsif yuboriladi.</p>
         <div className="card stack small" style={{ gap: 4 }}>
           <b>✅ Tayyorlik</b>
-          <span>{cfg.channel_ok ? "✅" : "⬜"} Kino kanali ulangan, bot admin ({cfg.channel_title ?? cfg.movie_channel ?? "—"})</span><span>{cfg.owner_chat ? "✅" : "⬜"} Egasi ulangan (/owner) — katta fayllar uchun</span><span>{of("movie").length ? "✅" : "⬜"} Kamida 1 kino qo‘shilgan ({of("movie").length})</span>
+          <span>{cfg.channel_ok ? "✅" : "⬜"} Kino kanali ulangan, bot admin ({cfg.channel_title ?? cfg.movie_channel ?? "—"})</span><span>{cfg.owner_chat ? "✅" : "⬜"} Egasi ID kiritilgan (bot panelini boshqarish uchun)</span><span>{of("movie").length ? "✅" : "⬜"} Kamida 1 kino qo‘shilgan ({of("movie").length})</span>
           <span>{cfg.force_channel ? "✅" : "⬜"} Majburiy obuna kanali (ixtiyoriy)</span><span>{cfg.movie_mode ? "✅" : "⬜"} Ish rejimi tanlangan</span>
         </div>
         <div className="card stack small" style={{ gap: 6 }}>
@@ -158,7 +162,7 @@ function Content({ id, kind, items, cfg, views, secret }: { id: string; kind: st
           <MovieUpload id={id} />
         <div className="card stack small" style={{ gap: 6 }}>
           <b>🎥 Katta kinolar (50 MB dan ortiq): botning o‘ziga yuboring</b>
-          <span>1) Telegram’da botingizga <code>/owner {secret}</code> deb yozing {cfg.owner_chat ? <b>— ✅ ulangan</b> : <span className="muted">(hali ulanmagan)</span>}.</span>
+          <span>1) Yuqorida egasi ID kiritilgan bo‘lsin {cfg.owner_chat ? <b>— ✅</b> : <span className="muted">(hali yo‘q)</span>}, so‘ng botda <code>/start</code> → «🛠 Egasi paneli» → «➕ Kino qo‘shish».</span>
           <span>2) Kino videosini botga yuboring, sarlavhaga <code>kod | nom | tavsif</code> yozing (kod ixtiyoriy). Bot uni o‘zida saqlaydi va kod yozilganda yuboradi.</span>
         </div>
         <form action={addMovie.bind(null, id)} className="stack">

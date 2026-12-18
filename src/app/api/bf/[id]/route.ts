@@ -160,6 +160,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const lower = t.toLowerCase();
 
   // Egasini ulash: botga /owner KOD (kod bot sahifasida ko'rinadi). Keyin egasi video yuborsa, kino botda saqlanadi.
+  if (/^\/id(@\w+)?$/i.test(t)) { await tg(token, "sendMessage", { chat_id: chat, text: `Sizning Telegram ID: ${from?.id ?? chat}\n\nUni saytda «Bot egasi» maydoniga yozing.` }); return NextResponse.json({ ok: true }); }
   const om = t.match(/^\/owner(?:@\w+)?\s+([A-Za-z0-9]{8})$/i);
   if (om) {
     const ok = om[1].toUpperCase() === ownerCode(bot.webhook_secret);
