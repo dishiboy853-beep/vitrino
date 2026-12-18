@@ -4,7 +4,7 @@ import { sb } from "./supabase";
 import { tg } from "./telegram";
 
 export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: "menu" | "miniapp"; movie_channel?: string; channel_ok?: boolean; channel_title?: string; helpers?: number[]; flow?: { step: string; file?: string; thumb?: string; title?: string; code?: string } | null };
-export type BfItem = { id: string; bot_id: string; kind: "button" | "movie" | "item"; code: string | null; title: string; body: string; url: string | null; price: string | null; sort: number };
+export type BfItem = { id: string; bot_id: string; kind: "button" | "movie" | "item"; code: string | null; title: string; body: string; url: string | null; price: string | null; sort: number; thumb?: string | null };
 export type BfStatus = "pending" | "trial" | "active" | "expired" | "rejected";
 export type BfBot = {
   id: string; user_id: string; name: string; kind: string; description: string; username: string | null; status: BfStatus; running: boolean;
