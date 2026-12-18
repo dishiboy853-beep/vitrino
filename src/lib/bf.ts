@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
 import { sb } from "./supabase";
 import { tg } from "./telegram";
 
-export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: "menu" | "miniapp"; movie_channel?: string; channel_ok?: boolean; channel_title?: string };
+export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: "menu" | "miniapp"; movie_channel?: string; channel_ok?: boolean; channel_title?: string; flow?: { step: string; file?: string; title?: string; code?: string } | null };
 export type BfItem = { id: string; bot_id: string; kind: "button" | "movie" | "item"; code: string | null; title: string; body: string; url: string | null; price: string | null; sort: number };
 export type BfStatus = "pending" | "trial" | "active" | "expired" | "rejected";
 export type BfBot = {

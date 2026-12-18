@@ -97,3 +97,9 @@ Har qanday bot turida: botga `/owner KOD` yozing. Keyin yangi obunachilar va foy
 2. Qurilmadan video: ≤ 50 MB (Telegram cheklovi). Video Telegram kanalga joylanadi va bot uni shu yerdan yuboradi.
 3. Katta kinolar: botga `/owner KOD` yozib, videoni Telegram orqali botga yuboring (2 GB gacha).
 4. Hozircha faqat kino bot yaratiladi. Boshqa turlarni yoqish: Vercel → `BF_KINDS=movie,miniapp,sales`.
+
+## Kino bot: hammasi botning o'zidan (Egasi paneli)
+Botga `/owner KOD` yozing, so'ng `/start` → «🛠 Egasi paneli».
+- 📺 Kanalni ulash: @kanal yozasiz, bot admin ekanini tekshiradi.
+- ➕ Kino qo'shish: video → nom → kod (yoki avtomatik) → tavsif. Tez usul: videoga «kod | nom | tavsif» sarlavha.
+- 📋 Kinolarim, /del KOD, 📊 Statistika, 📢 Xabar yuborish, ❌ Bekor qilish.
