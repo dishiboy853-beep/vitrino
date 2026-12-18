@@ -57,7 +57,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   buttons.forEach((b, i) => { if (i % 2 === 0) rows.push([]); rows[rows.length - 1].push({ text: b.title }); });
   const isMain = cfg.owner_chat === chat, isStaff = isMain || (cfg.helpers ?? []).includes(chat);
   if (isMovie && isStaff) rows.push([{ text: B.panel }]);
-  const keyboard = rows.length ? { keyboard: rows, resize_keyboard: true } : undefined;
+  const keyboard = rows.length ? { keyboard: rows, resize_keyboard: true, is_persistent: true, input_field_placeholder: isMovie ? "🔎 Kino kodi yoki nomini yozing…" : "Xabar yozing…" } : undefined;
   const say = async (text: string, markup?: Record<string, unknown>) => {
     const res = await tg(token, "sendMessage", { chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true, ...(markup ? { reply_markup: markup } : keyboard ? { reply_markup: keyboard } : {}) });
     await log(id, res.ok ? "msg" : "error", res.ok ? "xabar" : "Javob yuborilmadi");
@@ -217,7 +217,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const favCode = sp && sp[1].toLowerCase() === "f" ? sp[2].toLowerCase() : null;
   const sayH = (text: string, markup?: Record<string, unknown>) => tg(token, "sendMessage", { chat_id: chat, text: text.slice(0, 4000), parse_mode: "HTML", disable_web_page_preview: true, ...(markup ? { reply_markup: markup } : keyboard ? { reply_markup: keyboard } : {}) });
   if (!sp && /^\/start(\s|@|$)/i.test(t)) {
-    if (isMovie) await sayH(`🎬 <b>${esc(bot.name)}</b>\n\n${esc(bot.welcome)}\n\n🔎 Kino <b>kodini</b> yoki nomini yozing — men darrov topib beraman.\n👇 Pastdagi tugmalardan ham foydalaning.\n\n<i>${WATERMARK}</i>`, keyboard);
+    if (isMovie) await sayH(`🎬 <b>${esc(bot.name)}</b>\n━━━━━━━━━━━━━━\n${esc(bot.welcome)}\n\n🔎 <b>Kino kodini</b> yoki nomini yozing\n🎲 yoki «Tasodifiy kino» ni bosing\n⭐ yoqqanini saqlab qo‘ying\n\n👇 <i>Tugmalar pastda</i>\n━━━━━━━━━━━━━━\n<i>${WATERMARK}</i>`, keyboard);
     else await say(`${bot.welcome}\n\n${WATERMARK}`, keyboard);
     if (appBtn) await say("Ilovani ochish uchun tugmani bosing 👇", appBtn);
     return NextResponse.json({ ok: true });

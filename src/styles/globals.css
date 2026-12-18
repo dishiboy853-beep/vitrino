@@ -600,3 +600,38 @@ footer,.footer{border-radius:32px}
 .ad-tag{position:absolute;top:8px;right:10px;z-index:2;padding:2px 8px;border-radius:99px;font-size:.66rem;letter-spacing:.04em;text-transform:uppercase;background:rgb(0 0 0/.55);color:#fff}
 .ad-footer{margin:0 auto 24px;max-width:1100px}
 .ad-top{font-weight:700}
+
+/* ======== ADMIN: TELEFON MOSLASHUVI ======== */
+@media(max-width:860px){
+  html,body{overflow-x:hidden}
+  .shell{display:block}
+  .side{position:sticky;top:0;z-index:40;display:flex;flex-direction:row;align-items:center;gap:6px;height:auto;padding:8px 10px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;backdrop-filter:blur(14px);background:color-mix(in srgb,var(--bg) 88%,transparent)}
+  .side::-webkit-scrollbar{display:none}
+  .side>*{flex:none;scroll-snap-align:start}
+  .side a,.side button{min-height:42px;padding:0 14px;display:inline-flex;align-items:center;gap:8px;border-radius:999px;border:1px solid var(--line);font-size:.84rem;white-space:nowrap}
+  .side a[aria-current="page"],.side a.on,.side a.active{background:var(--primary);color:#fff;border-color:transparent}
+  .main{padding:14px 12px calc(32px + env(safe-area-inset-bottom));gap:14px}
+  .main .row{flex-wrap:wrap}
+  .main .row.between{gap:10px}
+  .search{flex:1 1 100%;max-width:none;order:-1}
+  .card{padding:16px;border-radius:18px;min-width:0}
+  .card h1,.card h2{overflow-wrap:anywhere}
+  .main .btn,.main button,.main select,.main input:not([type=checkbox]):not([type=radio]),.main textarea{min-height:44px;font-size:16px}
+  .main .btn{justify-content:center}
+  .main form:not(.inline) .row,.main form.grid{flex-direction:column;align-items:stretch}
+  .main form:not(.inline) .row>*{width:100%}
+  .main form.inline{flex-wrap:wrap}
+  .main .grid,.main .grid-2,.main .grid-3{grid-template-columns:minmax(0,1fr)!important}
+  .quick{grid-template-columns:1fr 1fr}
+  .quick a{padding:14px;min-height:84px}
+  .table{margin-inline:-4px;width:calc(100% + 8px);-webkit-overflow-scrolling:touch}
+  .table th,.table td{padding:12px 8px}
+  .table td .btn,.table td button{min-height:38px;padding:6px 12px}
+  .board{grid-auto-flow:column;grid-auto-columns:82%;grid-template-columns:none;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+  .board>*{scroll-snap-align:start}
+  .admin-foot{flex-direction:column;align-items:flex-start;gap:8px;padding:12px 14px}
+  .welcome{grid-template-columns:1fr}
+  .stat{gap:12px}.stat b{font-size:1.5rem}
+  .badge{white-space:nowrap}
+}
+@media(max-width:420px){.quick{grid-template-columns:1fr}.main{padding-inline:10px}}

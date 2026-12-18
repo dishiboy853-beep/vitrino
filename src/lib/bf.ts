@@ -96,6 +96,7 @@ const hookUrl = (id: string) => `${(process.env.NEXT_PUBLIC_SITE_URL ?? "").repl
 export const miniAppUrl = (id: string) => `${(process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "")}/tg/${id}`;
 // Chat pastidagi menyu tugmasi: Mini App botlar va "Mini App rejimi"dagi kino botlar uchun ilovani ochadi
 export async function applyMenu(bot: { id: string; kind?: string }, token: string) {
+  if (bot.kind === "movie") await tg(token, "setMyCommands", { commands: [{ command: "start", description: "🏠 Bosh menyu" }, { command: "id", description: "🆔 Telegram IDni bilish" }] }).catch(() => null);
   const app = bot.kind === "miniapp" || (bot.kind === "movie" && (await getConfig(bot.id)).movie_mode === "miniapp");
   return tg(token, "setChatMenuButton", { menu_button: app ? { type: "web_app", text: "Ochish", web_app: { url: miniAppUrl(bot.id) } } : { type: "default" } });
 }
