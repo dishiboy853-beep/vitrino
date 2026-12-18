@@ -64,9 +64,47 @@ export async function getConfig(botId: string): Promise<BotConfig> {
   } catch { return {}; }
 }
 
+// Atomik birlashtirish: bazadagi funksiya JSONni qulf ostida qo'shadi, shuning uchun ikki xabar bir vaqtda kelsa ham
+// bir-birining sozlamasini (egasi, yordamchilar, kanal) o'chirib yubormaydi. Funksiya hali yo'q bo'lsa, eski usulga qaytadi.
 export async function patchConfig(botId: string, patch: Partial<BotConfig>) {
+  const rpc = await sb("/rest/v1/rpc/bf_patch_config", { service: true, method: "POST", body: JSON.stringify({ p_key: `bfc_${botId}`, p_patch: patch }) }).catch(() => null);
+  if (rpc?.ok) return rpc;
   const next = { ...(await getConfig(botId)), ...patch };
   return sb("/rest/v1/site_settings?on_conflict=key,scope", { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: `bfc_${botId}`, scope: "published", value: next, updated_at: new Date().toISOString() }) });
+}
+
+// Barcha obunachilarga xabar (300 tagacha). Botni bloklaganlar belgilanadi.
+export async function broadcast(botId: string, token: string, text: string, skipChat?: number) {
+  const sr = await sb(`/rest/v1/bf_subscribers?select=chat_id&bot_id=eq.${botId}&blocked=eq.false&limit=300`, { service: true });
+  const ids = sr.ok ? ((await sr.json()) as { chat_id: number }[]).map((x) => x.chat_id).filter((c) => c !== skipChat) : [];
+  let ok = 0;
+  for (let i = 0; i < ids.length; i += 25) {
+    const rs = await Promise.all(ids.slice(i, i + 25).map((c) => tg(token, "sendMessage", { chat_id: c, text })));
+    ok += rs.filter((x) => x.ok).length;
+    await Promise.all(rs.map((x, j) => (!x.ok ? sb(`/rest/v1/bf_subscribers?bot_id=eq.${botId}&chat_id=eq.${ids[i + j]}`, { service: true, method: "PATCH", body: JSON.stringify({ blocked: true }) }) : null)));
+  }
+  return { ok, total: ids.length };
+}
+
+// Vaqti kelgan rejalashtirilgan xabarlarni yuboradi. Cron shart emas: bot xabar olganda chaqiriladi.
+// Har qator PATCH bilan "band qilinadi" (sent_at is null shart), shuning uchun ikki marta yuborilmaydi.
+export async function runScheduled(botId: string, token: string) {
+  const r = await sb(`/rest/v1/bf_scheduled?select=id,text&bot_id=eq.${botId}&sent_at=is.null&run_at=lte.${encodeURIComponent(new Date().toISOString())}&order=run_at.asc&limit=3`, { service: true }).catch(() => null);
+  const due = r?.ok ? ((await r.json().catch(() => [])) as { id: number; text: string }[]) : [];
+  for (const row of due) {
+    const claim = await sb(`/rest/v1/bf_scheduled?id=eq.${row.id}&sent_at=is.null`, { service: true, method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ sent_at: new Date().toISOString() }) }).catch(() => null);
+    const won = claim?.ok ? ((await claim.json().catch(() => [])) as unknown[]).length : 0;
+    if (!won) continue;
+    const res = await broadcast(botId, token, row.text);
+    await log(botId, "info", `Rejalashtirilgan xabar yuborildi: ${res.ok}/${res.total}`);
+  }
+}
+
+export type TopRated = { code: string; avg: number; n: number };
+export async function topRated(botId: string): Promise<TopRated[]> {
+  const r = await sb("/rest/v1/rpc/bf_top_rated", { service: true, method: "POST", body: JSON.stringify({ p_bot: botId }) }).catch(() => null);
+  const j = r?.ok ? ((await r.json().catch(() => [])) as TopRated[]) : [];
+  return Array.isArray(j) ? j.map((x) => ({ code: String(x.code), avg: Number(x.avg), n: Number(x.n) })) : [];
 }
 // Egasini bot bilan bog'lash kodi (botga /owner KOD yoziladi)
 export const ownerCode = (secret: string) => createHash("sha256").update(`owner:${secret}`).digest("hex").slice(0, 8).toUpperCase();
