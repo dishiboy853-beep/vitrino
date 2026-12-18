@@ -110,7 +110,7 @@ export default async function MiniApp({ params }: { params: Promise<{ id: string
     id, movie, bot: bot.username ?? "",
     items: items.map((x) => {
       const c = (x.code ?? "").toLowerCase(), rt = rate.get(c);
-      return { i: x.id, t: x.title, b: x.body ?? "", c: x.code ?? "", p: x.price ?? "", u: x.url && /^https:\/\//.test(x.url) ? x.url : "", h: movie && hot.has(c), r: rt?.avg ?? 0, n: rt?.n ?? 0, nw: movie && items.length > 6 && fresh.has(x.id) };
+      return { i: x.id, t: x.title, b: x.body ?? "", c: x.code ?? "", p: x.price ?? "", u: (x as BfItem & { thumb?: string | null }).thumb ? `/api/bf/${id}/cover/${x.id}` : x.url && /^https:\/\//.test(x.url) ? x.url : "", h: movie && hot.has(c), r: rt?.avg ?? 0, n: rt?.n ?? 0, nw: movie && items.length > 6 && fresh.has(x.id) };
     }),
   };
   const json = JSON.stringify(data).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, "");
