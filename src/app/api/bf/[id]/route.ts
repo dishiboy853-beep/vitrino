@@ -1,14 +1,23 @@
-import { after, NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { allow } from "@/lib/auth";
-import { CHANNEL_RE, broadcast, runScheduled, topRated, movieStats, parseChannels, WATERMARK, ownerCode, patchConfig, UUID, decrypt, enforceExpiry, getConfig, hookOff, isLive, log, miniAppUrl, secretEq, type BfBot, type BfItem, type BotConfig } from "@/lib/bf";
-import { fmtTashkent, parseSchedule } from "@/lib/bf-schedule";
+import { runDue, sendBroadcast, GENRES, announceMovie, notifyRequesters, CHANNEL_RE, movieStats, parseChannels, WATERMARK, ownerCode, patchConfig, UUID, decrypt, enforceExpiry, getConfig, hookOff, isLive, log, miniAppUrl, secretEq, type BfBot, type BfItem, type BotConfig } from "@/lib/bf";
 import { sb } from "@/lib/supabase";
-import { tg } from "@/lib/telegram";
+import { tg, tgUpload } from "@/lib/telegram";
+import { reelFromFileId } from "@/lib/reel";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+// Javobdan keyingi ishlar (jurnal, obunachi yozuvi, reja) foydalanuvchini kuttirmaydi.
+const bg = async (fn: () => Promise<unknown>) => { const run = () => fn().catch(() => null); try { after(run); } catch { await run(); } };
+const lastDue = new Map<string, number>();
+const PROD = process.env.NODE_ENV === "production";
+// Tezlik uchun: bot yozuvi 30 soniya, a'zolik tekshiruvi 90 soniya xotirada saqlanadi (faqat ijobiy natija)
+const botCache = new Map<string, { row: unknown; exp: number }>();
+const memberCache = new Map<string, number>();
 
 // Mijoz botlari uchun haqiqiy Telegram webhook. Har bir bot o'z maxfiy kaliti bilan tekshiriladi.
-const B = { panel: "🛠 Egasi paneli", add: "➕ Kino qo‘shish", list: "📋 Kinolarim", stat: "📊 Statistika", bc: "📢 Xabar yuborish", chan: "📺 Kanalni ulash", user: "👤 Foydalanuvchi ko‘rinishi", cancel: "❌ Bekor qilish", auto: "🔢 Avtomatik kod", skip: "⏭ O‘tkazib yuborish", helpers: "👥 Yordamchilar", force: "🔒 Majburiy obuna", favs: "⭐ Sevimlilarim", cont: "▶️ Davom ettirish", sched: "⏰ Rejalashtirish", covers: "🖼 Muqovalarni yangilash" };
+const B = { panel: "🛠 Egasi paneli", add: "➕ Kino qo‘shish", list: "📋 Kinolarim", stat: "📊 Statistika", bc: "📢 Xabar yuborish", chan: "📺 Kanalni ulash", user: "👤 Foydalanuvchi ko‘rinishi", cancel: "❌ Bekor qilish", auto: "🔢 Avtomatik kod", skip: "⏭ O‘tkazib yuborish", helpers: "👥 Yordamchilar", force: "🔒 Majburiy obuna", favs: "⭐ Sevimlilarim", cont: "▶️ Davom ettirish", prem: "💎 Premium", reel: "🎞 Reel yasash", later: "⏰ Rejalash", covers: "🖼 Muqovalarni yangilash", ann: "📣 Avto e‘lon", reqs: "📥 So‘rovlar" };
 const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const listText = (items: { kind: string; code: string | null; title: string }[]) => {
   const movies = items.filter((x) => x.kind === "movie");
@@ -18,8 +27,14 @@ const listText = (items: { kind: string; code: string | null; title: string }[])
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) return new NextResponse(null, { status: 404 });
-  const r = await sb(`/rest/v1/bf_bots?select=id,user_id,name,kind,username,status,running,welcome,auto_reply,trial_ends_at,paid_until,deleted_at,token_enc,webhook_secret&id=eq.${id}`, { service: true });
-  const [bot] = r.ok ? ((await r.json()) as (BfBot & { token_enc: string; webhook_secret: string })[]) : [];
+  type BotRow = BfBot & { token_enc: string; webhook_secret: string };
+  const hit = PROD ? botCache.get(id) : undefined;
+  let bot: BotRow | undefined = hit && hit.exp > Date.now() ? (hit.row as BotRow) : undefined;
+  if (!bot) {
+    const r = await sb(`/rest/v1/bf_bots?select=id,user_id,name,kind,username,status,running,welcome,auto_reply,trial_ends_at,paid_until,deleted_at,token_enc,webhook_secret&id=eq.${id}`, { service: true });
+    [bot] = r.ok ? ((await r.json()) as BotRow[]) : [];
+    if (bot && PROD) botCache.set(id, { row: bot, exp: Date.now() + 30_000 });
+  }
   if (!bot || !secretEq(req.headers.get("x-telegram-bot-api-secret-token") ?? "", bot.webhook_secret)) return new NextResponse(null, { status: 403 });
   const token = decrypt(bot.token_enc);
   if (!token) return NextResponse.json({ ok: false });
@@ -28,34 +43,39 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     await hookOff(token); await enforceExpiry(bot.user_id);
     return NextResponse.json({ ok: true });
   }
-  if (!(await allow(`bfhook:${id}`, 240, 60))) return NextResponse.json({ ok: true });
-  const cfg: BotConfig = await getConfig(id);
+  // Bir vaqtda: limit tekshiruvi, sozlama va kinolar ro'yxati (ketma-ket emas — tezroq)
+  const itemsP = sb(`/rest/v1/bf_items?select=id,kind,code,title,body,url,thumb,genre&bot_id=eq.${id}&order=sort.asc,created_at.asc&limit=400`, { service: true });
+  const [okRate, cfg] = await Promise.all([allow(`bfhook:${id}`, 240, 60), getConfig(id)]) as [boolean, BotConfig];
+  if (!okRate) { itemsP.catch(() => null); return NextResponse.json({ ok: true }); }
+  if (process.env.NODE_ENV !== "production" || Date.now() - (lastDue.get(id) ?? 0) > 30000) { lastDue.set(id, Date.now()); await bg(() => runDue(id, token)); }
   type Media = { file_id: string; thumbnail?: { file_id?: string }; thumb?: { file_id?: string } };
-  let upd: { message?: { chat?: { id?: number; type?: string }; from?: { id?: number; first_name?: string; username?: string }; text?: string; caption?: string; reply_to_message?: { text?: string }; video?: Media; document?: Media; animation?: Media } };
+  let upd: { message?: { chat?: { id?: number; type?: string }; from?: { id?: number; first_name?: string; username?: string }; text?: string; caption?: string; reply_to_message?: { text?: string }; video?: Media; document?: Media; animation?: Media; photo?: { file_id: string }[] } };
   try { upd = await req.json(); } catch { return NextResponse.json({ ok: true }); }
   const m0 = upd.message, chat = m0?.chat?.id, t = (m0?.text ?? "").trim().slice(0, 1000);
   const media = m0?.video ? `video:${m0.video.file_id}` : m0?.animation ? `doc:${m0.animation.file_id}` : m0?.document ? `doc:${m0.document.file_id}` : null;
+  const photo = m0?.photo?.length ? m0.photo[m0.photo.length - 1].file_id : null; // muqova uchun rasm
   const mm = m0?.video ?? m0?.animation ?? m0?.document;
-  const mthumb = mm ? (mm.thumbnail?.file_id ?? mm.thumb?.file_id ?? null) : null; // Telegram video muqovasi (kichik rasm)
-  if (!chat || m0?.chat?.type !== "private" || (!t && !media)) return NextResponse.json({ ok: true });
-  if (bot.kind === "movie") after(() => runScheduled(id, token));
+  const mthumb = mm ? (mm.thumbnail?.file_id ?? mm.thumb?.file_id ?? null) : null; // Telegram video muqovasi
+  if (!chat || m0?.chat?.type !== "private" || (!t && !media && !photo)) return NextResponse.json({ ok: true });
   // Obunachini eslab qolamiz (ommaviy xabar uchun). Jadval bo'lmasa jim o'tib ketadi.
   const from = upd.message?.from;
   const who = `${from?.first_name ?? "Foydalanuvchi"}${from?.username ? ` (@${from.username})` : ""}`;
-  if (cfg.owner_chat && cfg.owner_chat !== chat) {
-    const ex = await sb(`/rest/v1/bf_subscribers?select=chat_id&bot_id=eq.${id}&chat_id=eq.${chat}`, { service: true }).catch(() => null);
-    const known = ex?.ok ? ((await ex.json().catch(() => [])) as unknown[]).length > 0 : true;
-    if (!known) await tg(token, "sendMessage", { chat_id: cfg.owner_chat, text: `🆕 Yangi obunachi: ${who}` });
-  }
-  await sb("/rest/v1/bf_subscribers?on_conflict=bot_id,chat_id", { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" },
+  await bg(async () => {
+    if (cfg.owner_chat && cfg.owner_chat !== chat) {
+      const ex = await sb(`/rest/v1/bf_subscribers?select=chat_id&bot_id=eq.${id}&chat_id=eq.${chat}`, { service: true }).catch(() => null);
+      const known = ex?.ok ? ((await ex.json().catch(() => [])) as unknown[]).length > 0 : true;
+      if (!known) await tg(token, "sendMessage", { chat_id: cfg.owner_chat, text: `🆕 Yangi obunachi: ${who}` });
+    }
+    await sb("/rest/v1/bf_subscribers?on_conflict=bot_id,chat_id", { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" },
     body: JSON.stringify({ bot_id: id, chat_id: chat, first_name: from?.first_name?.slice(0, 100) ?? null, username: from?.username?.slice(0, 64) ?? null, blocked: false, last_seen: new Date().toISOString() }) }).catch(() => null);
+  });
 
-  const ir = await sb(`/rest/v1/bf_items?select=id,kind,code,title,body,url,thumb&bot_id=eq.${id}&order=sort.asc,created_at.asc&limit=400`, { service: true });
-  const items = ir.ok ? ((await ir.json()) as Pick<BfItem, "id" | "kind" | "code" | "title" | "body" | "url" | "thumb">[]) : [];
+  const ir = await itemsP;
+  const items = ir.ok ? ((await ir.json()) as Pick<BfItem, "id" | "kind" | "code" | "title" | "body" | "url" | "thumb" | "genre">[]) : [];
   const isMovie = bot.kind === "movie", miniMode = isMovie && cfg.movie_mode === "miniapp";
   const own = items.filter((x) => x.kind === "button");
   // Kino botda tayyor tugmalar: ro'yxat va yordam (Mini App rejimida ilova tugmasi ham)
-  const builtin = isMovie ? [{ kind: "button", code: null, title: "🎬 Kinolar ro‘yxati", body: "", url: null }, { kind: "button", code: null, title: "🆕 Yangi kinolar", body: "", url: null }, { kind: "button", code: null, title: "🎲 Tasodifiy kino", body: "", url: null }, { kind: "button", code: null, title: B.favs, body: "", url: null }, { kind: "button", code: null, title: B.cont, body: "", url: null }, { kind: "button", code: null, title: "ℹ️ Qanday ishlaydi", body: "Kino kodini yuboring (masalan 12) yoki nomini yozing — bot kinoni yuboradi.", url: null }] : [];
+  const builtin = isMovie ? [{ kind: "button", code: null, title: "🎬 Kinolar ro‘yxati", body: "", url: null }, { kind: "button", code: null, title: "🆕 Yangi kinolar", body: "", url: null }, { kind: "button", code: null, title: "🎲 Tasodifiy kino", body: "", url: null }, { kind: "button", code: null, title: B.favs, body: "", url: null }, { kind: "button", code: null, title: B.cont, body: "", url: null }, { kind: "button", code: null, title: "🙋 Kino so‘rash", body: "Kerakli kino nomini yozing. Bizda bo‘lmasa, «🙋 Egasiga so‘rash» tugmasi chiqadi — kino qo‘shilsa, sizga xabar beramiz.", url: null }, { kind: "button", code: null, title: "ℹ️ Qanday ishlaydi", body: "Kino kodini yuboring (masalan 12) yoki nomini yozing — bot kinoni yuboradi.", url: null }] : [];
   const buttons = [...builtin, ...own] as typeof own;
   const rows: { text: string }[][] = [];
   buttons.forEach((b, i) => { if (i % 2 === 0) rows.push([]); rows[rows.length - 1].push({ text: b.title }); });
@@ -64,35 +84,91 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const keyboard = rows.length ? { keyboard: rows, resize_keyboard: true, is_persistent: true, input_field_placeholder: isMovie ? "🔎 Kino kodi yoki nomini yozing…" : "Xabar yozing…" } : undefined;
   const say = async (text: string, markup?: Record<string, unknown>) => {
     const res = await tg(token, "sendMessage", { chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true, ...(markup ? { reply_markup: markup } : keyboard ? { reply_markup: keyboard } : {}) });
-    await log(id, res.ok ? "msg" : "error", res.ok ? "xabar" : "Javob yuborilmadi");
+    await bg(() => log(id, res.ok ? "msg" : "error", res.ok ? "xabar" : "Javob yuborilmadi"));
   };
   const appBtn = bot.kind === "miniapp" || miniMode ? { inline_keyboard: [[{ text: "📱 Ilovani ochish", web_app: { url: miniAppUrl(id) } }]] } : undefined;
 
   // ===== Egasi paneli (kino botda hamma narsa botning o'zidan) =====
   const kb = (r: string[][]) => ({ keyboard: r.map((x) => x.map((text) => ({ text }))), resize_keyboard: true });
-  const PANEL = kb([[B.add, B.list], [B.stat, ...(isMain ? [B.bc] : [])], [B.chan, B.force], [B.covers], ...(isMain ? [[B.helpers, B.sched], [B.user]] : [[B.user]])]);
+  const PANEL = kb([[B.add, B.list], [B.stat, ...(isMain ? [B.bc] : [])], [B.chan, B.force], [B.prem, ...(isMain ? [B.later] : [])], [B.reel, B.covers], [B.reqs, ...(isMain ? [B.ann] : [])], ...(isMain ? [[B.helpers, B.user]] : [[B.user]])]);
   const nextCode = () => { const n = items.filter((x) => x.kind === "movie").map((x) => Number(x.code)).filter(Number.isFinite); return String((n.length ? Math.max(...n) : 0) + 1); };
   const clearFlow = () => patchConfig(id, { flow: null });
+  let saved: { code: string; title: string; body: string; thumb: string | null } | null = null;
   const saveMovie = async (file: string, title: string, code: string, desc: string, thumb?: string | null) => {
     if (items.filter((x) => x.kind === "movie").length >= 300) return "❌ Kinolar chegarasi (300) to‘ldi.";
     // Muqova ustuni (thumb) hali yo'q bo'lsa, kino baribir saqlanadi (muqovasiz)
     const put = (withThumb: boolean) => sb("/rest/v1/bf_items", { service: true, method: "POST", body: JSON.stringify({ bot_id: id, kind: "movie", code, title: title.slice(0, 80), body: desc.slice(0, 500), url: `tgfile:${file}`, ...(withThumb && thumb ? { thumb: thumb.slice(0, 200) } : {}) }) });
     let ins = await put(true);
     if (!ins.ok && ins.status !== 409 && thumb) ins = await put(false);
-    if (ins.ok) return `✅ Saqlandi!\n\n🎬 ${title}\n🔑 Kod: ${code}\n\nFoydalanuvchi botga «${code}» deb yozsa, kino yuboriladi. Sinab ko‘ring 👆\n\nYana qo‘shish uchun videoni yuboring.`;
+    if (ins.ok) {
+      saved = { code, title, body: desc, thumb: thumb ?? null };
+      await bg(() => notifyRequesters(id, token, bot.username, { code, title }));
+      if (cfg.auto_announce) await bg(async () => { const r = await announceMovie(id, token, bot.username, { code, title, body: desc, thumb }, chat); await tg(token, "sendMessage", { chat_id: cfg.owner_chat ?? chat, text: `📣 E‘lon yuborildi: ${r.ok} / ${r.total}` }); });
+      return `✅ Saqlandi!\n\n🎬 ${title}\n🔑 Kod: ${code}\n\nFoydalanuvchi botga «${code}» deb yozsa, kino yuboriladi. Sinab ko‘ring 👆\n\nYana qo‘shish uchun videoni yuboring.`;
+    }
     return ins.status === 409 ? "❌ Bu kod band. Boshqa kod yozing." : "❌ Saqlanmadi. Qayta urinib ko‘ring.";
+  };
+  const annHint = async () => { // yangi kinodan keyin: e'lon qilish tugmasi (avto e'lon o'chiq bo'lsa)
+    if (saved && !cfg.auto_announce && isMain && bot.username) await say("📣 Obunachilarga yangi kino haqida xabar yuboraymi?", { inline_keyboard: [[{ text: "📣 E‘lon qilish", url: `https://t.me/${bot.username}?start=oa${(saved as { code: string }).code}` }]] });
   };
   const ownerPanel = async (): Promise<boolean> => {
     const flow = cfg.flow ?? null;
     if (t === B.cancel || /^\/cancel(@\w+)?$/i.test(t)) { await clearFlow(); await say("Bekor qilindi. Kerakli bo‘limni tanlang 👇", PANEL); return true; }
-    // --- o'chirish: ro'yxatdagi tugma -> tasdiq -> o'chirish (faqat egasi/yordamchi) ---
-    const sd = t.match(/^\/start(?:@\w+)?\s+([dx])([A-Za-z0-9_-]{1,30})$/i);
+    if (t === B.panel || t === "/panel" || /^\/panel@/i.test(t)) {
+      await clearFlow();
+      await say(`🛠 Egasi paneli — ${bot.name}\n\n🎬 Kino qo‘shish: «${B.add}» ni bosing, so‘ng videoni yuboring.\n📺 Avval kanalni ulang: ${cfg.channel_ok ? "✅ ulangan (" + (cfg.channel_title ?? cfg.movie_channel) + ")" : "⬜ hali ulanmagan"}\n\nKino soni: ${items.filter((x) => x.kind === "movie").length}`, PANEL); return true;
+    }
+    if (t === B.user) { await clearFlow(); await say("Foydalanuvchi ko‘rinishiga qaytdingiz. Panelga qaytish: «" + B.panel + "».", keyboard); return true; }
+    // --- kino amallari (ro'yxatdagi tugmalar, "o" bilan boshlanadi): e=menyu n=nom t=tavsif c=kod p=muqova g/s=janr d/x=o'chirish a=e'lon ---
+    const sd = t.match(/^\/start(?:@\w+)?\s+o([dxaenctpgs])([A-Za-z0-9_-]{1,32})$/i);
     if (sd) {
-      const mv = items.find((x) => x.kind === "movie" && x.code?.toLowerCase() === sd[2].toLowerCase());
-      if (!mv) { await say("Bu kino topilmadi (allaqachon o‘chirilgan bo‘lishi mumkin).", PANEL); return true; }
-      if (sd[1].toLowerCase() === "d") { await say(`🗑 «${mv.title}» (kod: ${mv.code}) o‘chirilsinmi?\n\nBekor qilish uchun bu xabarga e’tibor bermang.`, { inline_keyboard: [[{ text: "✅ Ha, o‘chirish", url: `https://t.me/${bot.username}?start=x${mv.code}` }]] }); return true; }
+      const op = sd[1].toLowerCase(), gm = op === "s" ? sd[2].match(/^(\d{2})(.+)$/) : null;
+      const key = (gm ? gm[2] : sd[2]).toLowerCase();
+      const mv = items.find((x) => x.kind === "movie" && x.code?.toLowerCase() === key);
+      if (!mv || !mv.code) { await say("Bu kino topilmadi (allaqachon o‘chirilgan bo‘lishi mumkin).", PANEL); return true; }
+      const lk = (p: string) => `https://t.me/${bot.username}?start=o${p}`;
+      if (op === "e") {
+        await clearFlow();
+        await say(`✏️ «${mv.title}»\n🔑 Kod: ${mv.code}\n🏷 Janr: ${mv.genre || "yo‘q"}\n🖼 Muqova: ${mv.thumb ? "bor" : "yo‘q"}\n📝 ${mv.body || "tavsif yo‘q"}`, { inline_keyboard: [[{ text: "✏️ Nom", url: lk(`n${mv.code}`) }, { text: "📝 Tavsif", url: lk(`t${mv.code}`) }], [{ text: "🔑 Kod", url: lk(`c${mv.code}`) }, { text: "🖼 Muqova", url: lk(`p${mv.code}`) }], [{ text: "🏷 Janr", url: lk(`g${mv.code}`) }, { text: "🗑 O‘chirish", url: lk(`d${mv.code}`) }], ...(isMain ? [[{ text: "📣 E‘lon qilish", url: lk(`a${mv.code}`) }]] : [])] }); return true;
+      }
+      const prompts: Record<string, [string, string]> = { n: ["name", "✏️ Yangi nomni yozing:"], t: ["desc", "📝 Yangi tavsifni yozing (o‘chirish uchun «-» yozing):"], c: ["code", "🔑 Yangi kodni yozing (harf, raqam, - va _).\n⚠️ Kod o‘zgarsa, sevimli, baho va eski havolalar eski kodga bog‘liq qoladi."], p: ["cover", "🖼 Muqova uchun rasmni surat sifatida yuboring:"] };
+      if (prompts[op]) { await patchConfig(id, { flow: { step: "edit", field: prompts[op][0], code: mv.code } }); await say(prompts[op][1], kb([[B.cancel]])); return true; }
+      if (op === "g") { await say(`🏷 «${mv.title}» uchun janrni tanlang:`, { inline_keyboard: [...GENRES.reduce<{ text: string; url: string }[][]>((acc, g, i) => { if (i % 2 === 0) acc.push([]); acc[acc.length - 1].push({ text: g, url: lk(`s${String(i + 1).padStart(2, "0")}${mv.code}`) }); return acc; }, []), [{ text: "❌ Janrsiz", url: lk(`s00${mv.code}`) }]] }); return true; }
+      if (op === "s") {
+        const gi = Number(gm?.[1] ?? 0), genre = gi >= 1 && gi <= GENRES.length ? GENRES[gi - 1] : null;
+        const up = await sb(`/rest/v1/bf_items?id=eq.${mv.id}&bot_id=eq.${id}`, { service: true, method: "PATCH", body: JSON.stringify({ genre }) });
+        await say(up.ok ? `✅ Janr: ${genre ?? "olib tashlandi"}` : "❌ Bazada «genre» ustuni yo‘q. Avval SQL ni ishga tushiring.", PANEL); return true;
+      }
+      if (op === "a") {
+        if (!isMain) { await say("E‘lonni faqat asosiy egasi yubora oladi.", PANEL); return true; }
+        if (!(await allow(`bfann:${id}`, 10, 3600))) { await say("Soatiga 10 martadan ko‘p e‘lon yuborib bo‘lmaydi.", PANEL); return true; }
+        const r = await announceMovie(id, token, bot.username, { code: mv.code, title: mv.title, body: mv.body, thumb: mv.thumb || null, genre: mv.genre }, chat);
+        await say(`📣 E‘lon yuborildi: ${r.ok} / ${r.total}`, PANEL); return true;
+      }
+      if (op === "d") { await say(`🗑 «${mv.title}» (kod: ${mv.code}) o‘chirilsinmi?\n\nBekor qilish uchun bu xabarga e’tibor bermang.`, { inline_keyboard: [[{ text: "✅ Ha, o‘chirish", url: lk(`x${mv.code}`) }]] }); return true; }
       await sb(`/rest/v1/bf_items?id=eq.${mv.id}&bot_id=eq.${id}`, { service: true, method: "DELETE" });
       await say(`🗑 O‘chirildi: ${mv.title} (${mv.code})`, PANEL); return true;
+    }
+    // --- tahrirlash qadami: yangi nom / tavsif / kod / muqova rasmi ---
+    if (flow?.step === "edit" && flow.code && flow.field) {
+      const cur = items.find((x) => x.kind === "movie" && x.code?.toLowerCase() === flow.code!.toLowerCase());
+      const isBtn = Object.values(B).includes(t);
+      if (!cur) { await clearFlow(); await say("Kino topilmadi.", PANEL); return true; }
+      const done = async (patch: Record<string, unknown>, okMsg: string) => {
+        const r = await sb(`/rest/v1/bf_items?id=eq.${cur.id}&bot_id=eq.${id}`, { service: true, method: "PATCH", body: JSON.stringify(patch) });
+        await clearFlow(); await say(r.ok ? okMsg : r.status === 409 ? "❌ Bu kod band." : "❌ Saqlanmadi. Qayta urinib ko‘ring.", PANEL); return true;
+      };
+      if (flow.field === "cover") {
+        if (photo) return done({ thumb: photo.slice(0, 200) }, "✅ Muqova yangilandi. Mini App’da ko‘rinadi.");
+        if (t && !isBtn) { await say("Rasmni surat sifatida yuboring (yoki «" + B.cancel + "»).", kb([[B.cancel]])); return true; }
+      } else if (t && !isBtn) {
+        if (flow.field === "name") return done({ title: t.slice(0, 80) }, `✅ Nom yangilandi: ${t.slice(0, 80)}`);
+        if (flow.field === "desc") return done({ body: t === "-" ? "" : t.slice(0, 500) }, "✅ Tavsif yangilandi.");
+        const nc = t.replace(/^#/, "");
+        if (!/^[A-Za-z0-9_-]{1,30}$/.test(nc)) { await say("Kod faqat harf, raqam, - va _ bo‘lsin (30 tagacha).", kb([[B.cancel]])); return true; }
+        if (items.some((x) => x.kind === "movie" && x.id !== cur.id && x.code?.toLowerCase() === nc.toLowerCase())) { await say("❌ Bu kod band. Boshqa kod yozing.", kb([[B.cancel]])); return true; }
+        return done({ code: nc }, `✅ Kod yangilandi: ${nc}`);
+      }
     }
     // --- eski kinolarga muqova: videoni egasiga yuborib, Telegram bergan rasmni saqlaymiz (xabar darhol o'chadi) ---
     if (t === B.covers) {
@@ -115,11 +191,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const rest = Math.max(0, todo.length - batch.length);
       await say(`✅ Muqova qo‘yildi: ${okN}${noneN ? `\nMuqovasiz video: ${noneN}` : ""}${failN ? `\nYuborilmadi: ${failN} (fayl eskirgan bo‘lishi mumkin)` : ""}${rest ? `\n\nYana ${rest} ta qoldi — «${B.covers}» ni qayta bosing.` : ""}`, PANEL); return true;
     }
-    if (t === B.panel || t === "/panel" || /^\/panel@/i.test(t)) {
-      await clearFlow();
-      await say(`🛠 Egasi paneli — ${bot.name}\n\n🎬 Kino qo‘shish: «${B.add}» ni bosing, so‘ng videoni yuboring.\n📺 Avval kanalni ulang: ${cfg.channel_ok ? "✅ ulangan (" + (cfg.channel_title ?? cfg.movie_channel) + ")" : "⬜ hali ulanmagan"}\n\nKino soni: ${items.filter((x) => x.kind === "movie").length}`, PANEL); return true;
+    // --- avto e'lon va so'rovlar ---
+    if (t === B.ann) {
+      if (!isMain) { await say("Buni faqat asosiy egasi o‘zgartira oladi.", PANEL); return true; }
+      const on = !cfg.auto_announce; await patchConfig(id, { auto_announce: on });
+      await say(on ? "✅ Avto e‘lon yoqildi: har yangi kino qo‘shilganda obunachilarga muqova bilan xabar ketadi. Ko‘p kino yuklayotganda o‘chirib turing." : "Avto e‘lon o‘chirildi. Kino qo‘shilgach «📣 E‘lon qilish» tugmasi chiqadi.", PANEL); return true;
     }
-    if (t === B.user) { await clearFlow(); await say("Foydalanuvchi ko‘rinishiga qaytdingiz. Panelga qaytish: «" + B.panel + "».", keyboard); return true; }
+    if (t === B.reqs) {
+      const rq = await sb(`/rest/v1/bf_requests?select=text&bot_id=eq.${id}&sent_at=not.is.null&notified_at=is.null&order=created_at.desc&limit=60`, { service: true }).catch(() => null);
+      const rows = rq?.ok ? ((await rq.json().catch(() => [])) as { text: string }[]) : [];
+      const cnt = new Map<string, number>(); rows.forEach((r) => { const k = r.text.trim().toLowerCase(); cnt.set(k, (cnt.get(k) ?? 0) + 1); });
+      const top = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15);
+      await say(top.length ? "📥 So‘ralgan kinolar:\n" + top.map(([k, n]) => `${n}× ${k}`).join("\n") + "\n\nShu kinoni qo‘shsangiz, so‘ragan odamlarga avtomatik xabar boradi." : "Hozircha so‘rov yo‘q.", PANEL); return true;
+    }
     // --- kanal ulash ---
     const chm = t.match(/^\/kanal(?:@\w+)?\s+(\S+)$/i);
     if (t === B.chan) { await patchConfig(id, { flow: { step: "chan" } }); await say("📺 Kino kanalingiz nomini yozing (masalan @kino_kanalim).\n\nOldin: 1) ochiq kanal yarating, 2) shu botni kanalga ADMINISTRATOR qiling (xabar joylash huquqi bilan).", kb([[B.cancel]])); return true; }
@@ -139,8 +223,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const mv = items.filter((x) => x.kind === "movie");
       if (!mv.length) { await say("Hali kino yo‘q. «" + B.add + "» ni bosing.", PANEL); return true; }
       const last = mv.slice(-40).reverse();
-      const btns = bot.username ? last.filter((x) => x.code).map((x) => [{ text: `🗑 ${x.code} — ${x.title.slice(0, 30)}`, url: `https://t.me/${bot.username}?start=d${x.code}` }]) : [];
-      await say(`📋 Kinolaringiz (${mv.length}). ${btns.length ? "O‘chirish uchun kinoni bosing 👇" : "O‘chirish: /del KOD"}${mv.length > last.length ? `\n\nEng yangi ${last.length} tasi ko‘rsatildi, boshqalari uchun: /del KOD` : ""}`, btns.length ? { inline_keyboard: btns } : PANEL); return true;
+      const btns = bot.username ? last.filter((x) => x.code).map((x) => [{ text: `✏️ ${x.code} — ${x.title.slice(0, 24)}`, url: `https://t.me/${bot.username}?start=oe${x.code}` }, { text: "🗑", url: `https://t.me/${bot.username}?start=od${x.code}` }]) : [];
+      await say(`📋 Kinolaringiz (${mv.length}). ${btns.length ? "Tahrirlash (✏️) yoki o‘chirish (🗑) uchun bosing 👇" : "O‘chirish: /del KOD"}${mv.length > last.length ? `\n\nEng yangi ${last.length} tasi ko‘rsatildi, boshqalari uchun: /del KOD` : ""}`, btns.length ? { inline_keyboard: btns } : PANEL); return true;
     }
     const dm = t.match(/^\/del(?:@\w+)?\s+(\S{1,30})$/i);
     if (dm) {
@@ -153,8 +237,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (t === B.stat) {
       const sr = await sb(`/rest/v1/bf_subscribers?select=chat_id&bot_id=eq.${id}&limit=5000`, { service: true });
       const n = sr.ok ? ((await sr.json()) as unknown[]).length : 0;
-      const [ms, tr] = await Promise.all([movieStats(id), topRated(id)]);
-      await say(`📊 Statistika\n👥 Obunachilar: ${n}\n🎬 Kinolar: ${items.filter((x) => x.kind === "movie").length}\n👁 Ko‘rishlar: ${ms.total} (bugun ${ms.d1}, 7 kun ${ms.d7})${ms.top.length ? "\n\n🔥 Eng ko‘p ko‘rilgan:\n" + ms.top.map((x) => `${x.code} — ${x.n} marta`).join("\n") : ""}${tr.length ? "\n\n⭐ Eng yuqori baholangan:\n" + tr.map((x) => `${x.code} — ${x.avg} (${x.n} ta baho)`).join("\n") : ""}`, PANEL); return true;
+      const ms = await movieStats(id);
+      await say(`📊 Statistika\n👥 Obunachilar: ${n}\n🎬 Kinolar: ${items.filter((x) => x.kind === "movie").length}\n👁 Ko‘rishlar: ${ms.total} (bugun ${ms.d1}, 7 kun ${ms.d7})${ms.top.length ? "\n\n🔥 Eng ko‘p ko‘rilgan:\n" + ms.top.map((x) => `${x.code} — ${x.n} marta`).join("\n") : ""}`, PANEL); return true;
     }
     // --- ommaviy xabar ---
     // --- majburiy obuna (2-3 kanal) ---
@@ -183,30 +267,75 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (t === B.bc) { await patchConfig(id, { flow: { step: "bc" } }); await say("📢 Barcha obunachilarga yuboriladigan xabarni yozing (soatiga 3 marta, 300 tagacha).", kb([[B.cancel]])); return true; }
     if (flow?.step === "bc" && t) {
       if (!(await allow(`bfbc:${id}`, 3, 3600))) { await clearFlow(); await say("Soatiga 3 martadan ko‘p yuborib bo‘lmaydi.", PANEL); return true; }
-      const res = await broadcast(id, token, t, chat);
-      await clearFlow(); await say(`✅ Yuborildi: ${res.ok} / ${res.total}`, PANEL); return true;
+      const br = await sendBroadcast(id, token, t, chat);
+      await clearFlow(); await say(`✅ Yuborildi: ${br.ok} / ${br.total}`, PANEL); return true;
     }
-    // --- rejalashtirilgan xabar (faqat asosiy egasi) ---
-    if (t === B.sched && !isMain) { await say("Xabarni rejalashtirishni faqat asosiy egasi qila oladi.", PANEL); return true; }
-    const pend = async () => { const pr = await sb(`/rest/v1/bf_scheduled?select=id,run_at,text&bot_id=eq.${id}&sent_at=is.null&order=run_at.asc&limit=10`, { service: true }).catch(() => null); return pr?.ok ? ((await pr.json().catch(() => [])) as { id: number; run_at: string; text: string }[]) : []; };
-    if (isMain && (t === B.sched || /^\/reja(lar)?(@\w+)?$/i.test(t))) {
-      const list = await pend();
-      await patchConfig(id, { flow: { step: "sched" } });
-      await say(`⏰ Rejalashtirilgan xabar (Toshkent vaqti)\n\nYozing: «18:30 xabar matni» yoki «25.12 18:30 xabar matni».\nBot shu vaqtda barcha obunachilarga yuboradi (bot faol ishlayotgan bo‘lishi kerak; kechikish bo‘lishi mumkin).${list.length ? "\n\n📋 Rejadagilar:\n" + list.map((x, i) => `${i + 1}) ${fmtTashkent(x.run_at)} — ${x.text.slice(0, 40)}`).join("\n") + "\nBekor qilish: /rejabekor RAQAM" : ""}`, kb([[B.cancel]])); return true;
+    // --- premium (VIP) ---
+    if (t === B.prem) {
+      const pl = cfg.premium ?? [];
+      await say(`💎 Premium kinolar\n\nPullik kinoni faqat VIP foydalanuvchi ko‘radi. To‘lovni o‘zingiz qabul qilasiz (Click/Payme/naqd), keyin foydalanuvchiga VIP berasiz.\n\n• /premium KOD — kinoni premium qilish / qaytarish\n${isMain ? "• /vip ID KUN — foydalanuvchiga VIP berish (masalan /vip 123456789 30)\n• /unvip ID — VIP ni olib tashlash\n" : ""}\nHozir premium: ${pl.length ? pl.join(", ") : "yo‘q"}\n💡 Foydalanuvchi o‘z ID sini /id buyrug‘i bilan biladi.`, PANEL); return true;
     }
-    const cm2 = isMain ? t.match(/^\/rejabekor(?:@\w+)?\s+(\d{1,2})$/i) : null;
-    if (cm2) {
-      const row = (await pend())[Number(cm2[1]) - 1];
-      if (row) await sb(`/rest/v1/bf_scheduled?id=eq.${row.id}&sent_at=is.null`, { service: true, method: "DELETE" });
-      await say(row ? "🗑 Reja bekor qilindi." : "Bunday raqam yo‘q.", PANEL); return true;
+    const pm = t.match(/^\/premium(?:@\w+)?\s+(\S{1,30})$/i);
+    if (pm) {
+      const c = pm[1].toLowerCase();
+      if (!items.some((x) => x.kind === "movie" && x.code?.toLowerCase() === c)) { await say("Bunday kodli kino yo‘q.", PANEL); return true; }
+      const pl = cfg.premium ?? [];
+      const next = pl.includes(c) ? pl.filter((x) => x !== c) : [...pl, c].slice(0, 200);
+      await patchConfig(id, { premium: next }); await say(next.includes(c) ? `💎 «${c}» endi premium. Faqat VIP ko‘radi.` : `✅ «${c}» endi hamma uchun ochiq.`, PANEL); return true;
     }
-    if (isMain && flow?.step === "sched" && t) {
-      const p = parseSchedule(t);
-      if (!p.ok) { await say(`❌ ${p.error}`, kb([[B.cancel]])); return true; }
-      if ((await pend()).length >= 5) { await clearFlow(); await say("Bir vaqtda 5 tadan ortiq reja bo‘lmaydi. Avval /rejabekor RAQAM bilan bittasini o‘chiring.", PANEL); return true; }
-      const ins = await sb("/rest/v1/bf_scheduled", { service: true, method: "POST", body: JSON.stringify({ bot_id: id, run_at: p.runAt.toISOString(), text: p.text }) });
-      await clearFlow();
-      await say(ins.ok ? `✅ Rejalashtirildi: ${fmtTashkent(p.runAt)} (Toshkent)\n\n${p.text.slice(0, 200)}` : "❌ Saqlanmadi. Keyinroq urinib ko‘ring.", PANEL); return true;
+    const vm = isMain ? t.match(/^\/vip(?:@\w+)?\s+(\d{5,15})\s+(\d{1,3})$/i) : null;
+    if (vm) {
+      const days = Math.min(365, Math.max(1, Number(vm[2])));
+      const vr = await sb("/rest/v1/bf_vip_list?on_conflict=bot_id,chat_id", { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ bot_id: id, chat_id: Number(vm[1]), until: new Date(Date.now() + days * 86400000).toISOString() }) });
+      if (vr.ok) await tg(token, "sendMessage", { chat_id: Number(vm[1]), text: `💎 Sizga ${days} kunlik VIP berildi! Premium kinolar ochiq.` }).catch(() => null);
+      await say(vr.ok ? `✅ ${vm[1]} ga ${days} kunlik VIP berildi.` : "Saqlab bo‘lmadi.", PANEL); return true;
+    }
+    const um = isMain ? t.match(/^\/unvip(?:@\w+)?\s+(\d{5,15})$/i) : null;
+    if (um) { await sb(`/rest/v1/bf_vip_list?bot_id=eq.${id}&chat_id=eq.${um[1]}`, { service: true, method: "DELETE" }); await say("✅ VIP olib tashlandi.", PANEL); return true; }
+    // --- Reel: kinoni tanlaydi, bot o'rtasidan 60 soniya kesib, kod va bot havolasi bilan yuboradi ---
+    if (t === B.reel) {
+      const mv = items.filter((x) => x.kind === "movie" && x.code && /^tgfile:(video|doc):/.test(x.url ?? "")).slice(-20).reverse();
+      if (!mv.length) { await say("🎞 Reel uchun avval botga kino qo‘shing («" + B.add + "»).", PANEL); return true; }
+      await patchConfig(id, { flow: { step: "reel" } });
+      const rr: string[][] = [];
+      mv.forEach((x, i) => { if (i % 2 === 0) rr.push([]); rr[rr.length - 1].push(`🎞 ${x.code} · ${x.title.slice(0, 18)}`); });
+      await say("🎞 Reel yasash\n\nKinoni tanlang — bot uning O‘RTASIDAN 60 soniyani kesib, vertikal video qiladi, ustiga kino kodi va bot manzilini yozadi. Tayyor videoni shu yerda olasiz (Instagram/YouTube’ga joylash uchun).\n\n⚠️ Faqat 20 MB gacha kinolar uchun (Telegram cheklovi). Mualliflik huquqi sizda bo‘lgan kinolardan foydalaning.", kb([...rr, [B.cancel]])); return true;
+    }
+    if (flow?.step === "reel" && t) {
+      const code = t.match(/^🎞\s*(\S+)\s*·/)?.[1] ?? t;
+      const m = items.find((x) => x.kind === "movie" && x.code?.toLowerCase() === code.toLowerCase());
+      const fm = m?.url?.match(/^tgfile:(video|doc):(.+)$/);
+      if (!m || !fm) { await say("Ro‘yxatdagi tugmalardan birini bosing yoki kino kodini yozing.", kb([[B.cancel]])); return true; }
+      if (!(await allow(`bfreel:${id}`, 6, 3600))) { await clearFlow(); await say("Soatiga 6 tagacha reel yasash mumkin. Birozdan keyin urinib ko‘ring.", PANEL); return true; }
+      await clearFlow(); await say(`⏳ «${m.title}» uchun reel tayyorlanmoqda… (taxminan 30 soniya)`, PANEL);
+      const uname2 = bot.username ?? "bot", mcode = m.code ?? code, mtitle = m.title;
+      await bg(async () => {
+        const r = await reelFromFileId(token, fm[2], mcode, uname2, `${id}_${Date.now()}`);
+        if (!r.ok) {
+          await tg(token, "sendMessage", { chat_id: chat, reply_markup: PANEL, text: r.reason === "big" ? "❌ Bu kino 20 MB dan katta — Telegram botga bunday faylni o‘qishga ruxsat bermaydi.\nKichikroq (siqilgan) variantini qo‘shib ko‘ring yoki treyler/qisqa video bilan reel yasang." : `❌ Reel yasab bo‘lmadi: ${r.reason}.` });
+          return;
+        }
+        const up = await tgUpload(token, "sendVideo", { chat_id: chat, caption: `🎬 ${mtitle}\n🔑 Kod: ${mcode}\n👉 https://t.me/${uname2}?start=k${mcode}`.slice(0, 1000), supports_streaming: true }, { field: "video", blob: new Blob([r.file as BlobPart], { type: "video/mp4" }), name: `reel_${mcode}.mp4` });
+        await tg(token, "sendMessage", { chat_id: chat, reply_markup: PANEL, text: up.ok ? "✅ Reel tayyor! Yuklab olib Instagram/YouTube’ga joylashingiz mumkin." : "❌ Reelni yuborib bo‘lmadi. Qayta urinib ko‘ring." });
+      });
+      return true;
+    }
+    // --- rejalashtirilgan xabar (faqat asosiy egasi, Toshkent vaqti UTC+5) ---
+    if (isMain && t === B.later) {
+      const pr = await sb(`/rest/v1/bf_sched?select=id&bot_id=eq.${id}&done=eq.false`, { service: true });
+      if (pr.ok && ((await pr.json()) as unknown[]).length >= 5) { await say("Kutayotgan rejalar 5 tadan oshmasin. Avval ular yuborilishini kuting.", PANEL); return true; }
+      await patchConfig(id, { flow: { step: "later1" } }); await say("⏰ Keyinroq yuboriladigan xabar matnini yozing (1000 belgigacha).", kb([[B.cancel]])); return true;
+    }
+    if (isMain && flow?.step === "later1" && t) { await patchConfig(id, { flow: { step: "later2", when: t.slice(0, 1000) } }); await say("Qachon yuborilsin? Toshkent vaqti bilan yozing:\n• 18:30 (bugun yoki ertaga)\n• 25.12 09:00", kb([[B.cancel]])); return true; }
+    if (isMain && flow?.step === "later2" && t) {
+      const tm = t.match(/^(?:(\d{1,2})\.(\d{1,2})\s+)?(\d{1,2}):(\d{2})$/);
+      if (!tm || Number(tm[3]) > 23 || Number(tm[4]) > 59) { await say("Vaqtni «18:30» yoki «25.12 09:00» ko‘rinishida yozing.", kb([[B.cancel]])); return true; }
+      const nowT = new Date(Date.now() + 5 * 3600000);
+      let at = Date.UTC(nowT.getUTCFullYear(), tm[2] ? Number(tm[2]) - 1 : nowT.getUTCMonth(), tm[1] ? Number(tm[1]) : nowT.getUTCDate(), Number(tm[3]), Number(tm[4])) - 5 * 3600000;
+      if (at <= Date.now() && !tm[1]) at += 86400000;
+      if (at <= Date.now() || at > Date.now() + 60 * 86400000) { await say("Vaqt kelajakda va 60 kun ichida bo‘lishi kerak.", kb([[B.cancel]])); return true; }
+      const ins = await sb("/rest/v1/bf_sched", { service: true, method: "POST", body: JSON.stringify({ bot_id: id, send_at: new Date(at).toISOString(), text: String(flow.when ?? "").slice(0, 1000) }) });
+      await clearFlow(); await say(ins.ok ? `✅ Rejalashtirildi: ${new Date(at + 5 * 3600000).toISOString().slice(0, 16).replace("T", " ")} (Toshkent).\nBot faollik vaqtida yoki kunlik tekshiruvda yuboradi.` : "Saqlab bo‘lmadi.", PANEL); return true;
     }
     // --- kino qo'shish ---
     if (t === B.add) {
@@ -217,7 +346,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       if (!cfg.channel_ok) { await patchConfig(id, { flow: { step: "chan" } }); await say("Avval kino kanalini ulang: kanal nomini yozing (masalan @kino_kanalim). Bot kanalda ADMINISTRATOR bo‘lishi kerak. Shundan keyin videoni qayta yuboring.", kb([[B.cancel]])); return true; }
       const cap = (m0?.caption ?? "").trim();
       const [c1, c2, c3] = cap.split("|").map((x) => x.trim());
-      if (c2 !== undefined && /^[A-Za-z0-9_-]{1,30}$/.test(c1) && c2) { await say(await saveMovie(media, c2, c1, c3 ?? "", mthumb), PANEL); return true; }
+      if (c2 !== undefined && /^[A-Za-z0-9_-]{1,30}$/.test(c1) && c2) { await say(await saveMovie(media, c2, c1, c3 ?? "", mthumb), PANEL); await annHint(); return true; }
       await patchConfig(id, { flow: { step: "title", file: media, thumb: mthumb ?? undefined } });
       await say("✅ Video qabul qilindi.\n\n1/3 Kino nomini yozing:", kb([[B.cancel]])); return true;
     }
@@ -230,7 +359,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     if (flow?.step === "desc" && t && flow.file && flow.title && flow.code) {
       const res = await saveMovie(flow.file, flow.title, flow.code, t === B.skip ? "" : t, flow.thumb);
-      await clearFlow(); await say(res, PANEL); return true;
+      await clearFlow(); await say(res, PANEL); await annHint(); return true;
     }
     if (flow?.step === "video" && t) { await say("🎥 Videoni yuboring (yoki «" + B.cancel + "»).", kb([[B.cancel]])); return true; }
     return false;
@@ -267,10 +396,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   if (!t) return NextResponse.json({ ok: true });
 
-  const sp = t.match(/^\/start(?:@\w+)?\s+([kfr])([A-Za-z0-9_-]{1,31})$/i);
+  const sp = t.match(/^\/start(?:@\w+)?\s+([kfudq])([A-Za-z0-9_-]{1,30})$/i);
   const deliverCode = sp && sp[1].toLowerCase() === "k" ? sp[2].toLowerCase() : null;
+  const rateCode = sp && "ud".includes(sp[1].toLowerCase()) ? sp[2].toLowerCase() : null;
+  const rateV = sp?.[1].toLowerCase() === "d" ? -1 : 1;
+  const reqArg = sp && sp[1].toLowerCase() === "q" ? sp[2] : null; // kino so'rovi id
   const favCode = sp && sp[1].toLowerCase() === "f" ? sp[2].toLowerCase() : null;
-  const rateArg = sp && sp[1].toLowerCase() === "r" ? sp[2].toLowerCase() : null; // r + yulduz(1-5) + kod
   const sayH = (text: string, markup?: Record<string, unknown>) => tg(token, "sendMessage", { chat_id: chat, text: text.slice(0, 4000), parse_mode: "HTML", disable_web_page_preview: true, ...(markup ? { reply_markup: markup } : keyboard ? { reply_markup: keyboard } : {}) });
   if (!sp && /^\/start(\s|@|$)/i.test(t)) {
     if (isMovie) await sayH(`🎬 <b>${esc(bot.name)}</b>\n━━━━━━━━━━━━━━\n${esc(bot.welcome)}\n\n🔎 <b>Kino kodini</b> yoki nomini yozing\n🎲 yoki «Tasodifiy kino» ni bosing\n⭐ yoqqanini saqlab qo‘ying\n\n👇 <i>Tugmalar pastda</i>\n━━━━━━━━━━━━━━\n<i>${WATERMARK}</i>`, keyboard);
@@ -284,27 +415,39 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     await say(nw.length ? "🆕 Yangi kinolar (kodini yuboring):\n" + nw.map((m) => `${m.code ?? "•"} — ${m.title}`).join("\n") : "Hozircha kinolar qo‘shilmagan.");
     return NextResponse.json({ ok: true });
   }
-  const special = lower === "🎲 tasodifiy kino" || lower === B.favs.toLowerCase() || lower === B.cont.toLowerCase();
-  const btn = deliverCode || favCode || rateArg || special ? undefined : buttons.find((b) => b.title.toLowerCase() === lower);
+  const special = rateCode || reqArg || lower === "🎲 tasodifiy kino" || lower === B.favs.toLowerCase() || lower === B.cont.toLowerCase();
+  const btn = deliverCode || favCode || special ? undefined : buttons.find((b) => b.title.toLowerCase() === lower);
   if (btn) { await say(btn.body || btn.title); return NextResponse.json({ ok: true }); }
   if (appBtn && /^\/app(\s|@|$)/i.test(t)) { await say("Ilovani ochish uchun tugmani bosing 👇", appBtn); return NextResponse.json({ ok: true }); }
 
   if (isMovie) {
     const movies = items.filter((x) => x.kind === "movie");
     const uname = bot.username, chans = parseChannels(cfg.force_channel);
-    const dl = (c: string, p: "k" | "f" | "r") => (uname ? `https://t.me/${uname}?start=${p}${c}` : null);
+    const dl = (c: string, p: "k" | "f" | "u" | "d") => (uname ? `https://t.me/${uname}?start=${p}${c}` : null);
     const partNo = (x: { code: string | null }) => Number(x.code?.match(/_(\d+)$/)?.[1] ?? 0);
     const byCode = (c: string) => movies.find((x) => x.code?.toLowerCase() === c);
     // Serial: kodlar 12_1, 12_2 … ; «12» yozilsa 1-qism chiqadi
     const seriesFirst = (c: string) => movies.filter((x) => x.code?.toLowerCase().startsWith(c + "_")).sort((x, y) => partNo(x) - partNo(y))[0];
     if (/^\/(list|kinolar)(\s|@|$)/i.test(t)) { await say(listText(items)); return NextResponse.json({ ok: true }); }
 
-    if (rateArg) {
-      const stars = Number(rateArg[0]), m = stars >= 1 && stars <= 5 ? byCode(rateArg.slice(1)) : undefined;
-      if (!m) await say("Bu kino topilmadi.");
+    if (reqArg) {
+      const rid = Number(reqArg);
+      const rr = Number.isFinite(rid) ? await sb(`/rest/v1/bf_requests?id=eq.${rid}&chat_id=eq.${chat}&bot_id=eq.${id}&sent_at=is.null`, { service: true, method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ sent_at: new Date().toISOString() }) }).catch(() => null) : null;
+      const row = rr?.ok ? ((await rr.json().catch(() => [])) as { text: string }[])[0] : undefined;
+      if (!row) await say("Bu so‘rov allaqachon yuborilgan yoki topilmadi.");
       else {
-        const rr = await sb("/rest/v1/bf_ratings?on_conflict=bot_id,chat_id,code", { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ bot_id: id, chat_id: chat, code: m.code, stars }) }).catch(() => null);
-        await say(rr?.ok ? `⭐ Rahmat! «${m.title}» ga ${stars} ball berdingiz.` : "Baho saqlanmadi, keyinroq urinib ko‘ring.");
+        if (cfg.owner_chat) await tg(token, "sendMessage", { chat_id: cfg.owner_chat, text: `🙋 Kino so‘rovi\n\n«${row.text}»\n👤 ${who}\n\nShu kinoni qo‘shsangiz, so‘ragan odamga avtomatik xabar boradi.` });
+        await say("✅ So‘rovingiz qabul qilindi. Kino qo‘shilsa, sizga xabar beramiz.");
+      }
+      return NextResponse.json({ ok: true });
+    }
+    if (rateCode) {
+      const m = byCode(rateCode);
+      if (!m?.code) await say("Bu kino topilmadi.");
+      else {
+        const rr = await sb("/rest/v1/bf_votes?on_conflict=bot_id,chat_id,code", { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ bot_id: id, chat_id: chat, code: m.code, v: rateV }) }).catch(() => null);
+        const st = await sb("/rest/v1/rpc/bf_movie_rating", { service: true, method: "POST", body: JSON.stringify({ p_bot: id, p_code: m.code }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null) as { up?: number; down?: number } | null;
+        await say(rr?.ok ? `${rateV > 0 ? "👍" : "👎"} Bahoyingiz uchun rahmat!${st ? `\n«${m.title}»: 👍 ${st.up ?? 0} · 👎 ${st.down ?? 0}` : ""}` : "Baholab bo‘lmadi, keyinroq urinib ko‘ring.");
       }
       return NextResponse.json({ ok: true });
     }
@@ -339,21 +482,37 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const m = exact ?? byTitle[0];
     if (m && chans.length && m0?.from?.id) {
       const missing: string[] = [];
-      for (const ch of chans) {
-        const cm = await tg(token, "getChatMember", { chat_id: ch, user_id: m0.from.id });
-        if (!cm.ok) { await log(id, "warn", `Majburiy obuna tekshirilmadi (${ch}): bot kanalda admin emas`); continue; }
-        if (!["creator", "administrator", "member", "restricted"].includes(String((cm.result as { status?: string } | undefined)?.status))) missing.push(ch);
-      }
+      const uid = m0.from.id;
+      // Hamma kanallar bir vaqtda tekshiriladi; a'zo bo'lgani 90 soniya eslab qolinadi
+      const res = await Promise.all(chans.map(async (ch) => {
+        const key = `${id}:${uid}:${ch}`;
+        if (PROD && (memberCache.get(key) ?? 0) > Date.now()) return "ok";
+        const cm = await tg(token, "getChatMember", { chat_id: ch, user_id: uid });
+        if (!cm.ok) { await bg(() => log(id, "warn", `Majburiy obuna tekshirilmadi (${ch}): bot kanalda admin emas`)); return "skip"; }
+        const okm = ["creator", "administrator", "member", "restricted"].includes(String((cm.result as { status?: string } | undefined)?.status));
+        if (okm && PROD) { memberCache.set(key, Date.now() + 90_000); if (memberCache.size > 5000) memberCache.clear(); }
+        return okm ? "ok" : "no";
+      }));
+      chans.forEach((ch, i) => { if (res[i] === "no") missing.push(ch); });
       if (missing.length) {
         const retry = m.code && dl(m.code, "k");
         await say(`🔒 Kinoni ko‘rish uchun avval ${missing.length > 1 ? "kanallarimizga" : "kanalimizga"} a‘zo bo‘ling${retry ? ", so‘ng «✅ Tekshirish» ni bosing" : ", so‘ng kodni qayta yuboring"}.`, { inline_keyboard: [...missing.map((ch) => [{ text: `📢 ${ch}`, url: `https://t.me/${ch.slice(1)}` }]), ...(retry ? [[{ text: "✅ Tekshirish", url: retry }]] : [])] });
         return NextResponse.json({ ok: true });
       }
     }
+    if (m?.code && (cfg.premium ?? []).includes(m.code.toLowerCase()) && !isStaff) {
+      const vr = await sb(`/rest/v1/bf_vip_list?select=until&bot_id=eq.${id}&chat_id=eq.${chat}&until=gt.${encodeURIComponent(new Date().toISOString())}`, { service: true }).catch(() => null);
+      const vip = vr?.ok ? ((await vr.json().catch(() => [])) as unknown[]).length > 0 : false;
+      if (!vip) { await say(`💎 «${m.title}» — premium kino.\n\nKo‘rish uchun VIP bo‘lish kerak. Bot egasiga yozing va ID raqamingizni yuboring: ${chat}`); return NextResponse.json({ ok: true }); }
+    }
     if (m) {
-      await sb("/rest/v1/bf_views", { service: true, method: "POST", body: JSON.stringify({ bot_id: id, code: String(m.code ?? m.title).slice(0, 80), chat_id: chat }) }).catch(() => null);
-      if (Math.random() < 0.003) await sb("/rest/v1/rpc/bf_cleanup", { service: true, method: "POST", body: "{}" }).catch(() => null);
-      if (m.code) await sb(`/rest/v1/bf_subscribers?bot_id=eq.${id}&chat_id=eq.${chat}`, { service: true, method: "PATCH", body: JSON.stringify({ last_code: m.code }) }).catch(() => null);
+      await bg(async () => {
+        await Promise.all([
+          sb("/rest/v1/bf_views", { service: true, method: "POST", body: JSON.stringify({ bot_id: id, code: String(m.code ?? m.title).slice(0, 80), chat_id: chat }) }),
+          m.code ? sb(`/rest/v1/bf_subscribers?bot_id=eq.${id}&chat_id=eq.${chat}`, { service: true, method: "PATCH", body: JSON.stringify({ last_code: m.code }) }) : null,
+          Math.random() < 0.003 ? sb("/rest/v1/rpc/bf_cleanup", { service: true, method: "POST", body: "{}" }) : null,
+        ].map((x) => x?.catch(() => null)));
+      });
       // Kino ostidagi zamonaviy tugmalar: keyingi qism, saqlash, ulashish, kanal
       const sm = m.code?.match(/^(.*)_(\d+)$/), nx = sm ? byCode(`${sm[1]}_${Number(sm[2]) + 1}`.toLowerCase()) : undefined;
       const ik: { text: string; url: string }[][] = [];
@@ -362,7 +521,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       if (m.code && dl(m.code, "f")) r3.push({ text: "❤️ Saqlash", url: dl(m.code, "f")! });
       if (uname && m.code) r3.push({ text: "📤 Ulashish", url: `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${uname}?start=k${m.code}`)}&text=${encodeURIComponent("🎬 " + m.title)}` });
       if (r3.length) ik.push(r3);
-      if (m.code && uname) ik.push([1, 2, 3, 4, 5].map((n) => ({ text: `${n}⭐`, url: dl(`${n}${m.code}`, "r")! })));
+      if (m.code && dl(m.code, "u")) ik.push([{ text: "👍 Yoqdi", url: dl(m.code, "u")! }, { text: "👎 Yoqmadi", url: dl(m.code, "d")! }]);
       if (chans[0]) ik.push([{ text: "📢 Kanalimiz", url: `https://t.me/${chans[0].slice(1)}` }]);
       const mk = ik.length ? { inline_keyboard: ik } : keyboard;
       const fm = m.url?.match(/^tgfile:(video|doc):(.+)$/);
@@ -373,7 +532,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         if (r1.ok && m.thumb == null && m.id) { // eski kino: birinchi yuborilganda muqovasi o'zi saqlanadi
           const rm = r1.result as { video?: Media; document?: Media } | undefined;
           const th = rm?.video?.thumbnail?.file_id ?? rm?.video?.thumb?.file_id ?? rm?.document?.thumbnail?.file_id ?? rm?.document?.thumb?.file_id;
-          if (th) after(async () => { await sb(`/rest/v1/bf_items?id=eq.${m.id}&bot_id=eq.${id}`, { service: true, method: "PATCH", body: JSON.stringify({ thumb: th.slice(0, 200) }) }).catch(() => null); });
+          if (th) await bg(() => sb(`/rest/v1/bf_items?id=eq.${m.id}&bot_id=eq.${id}`, { service: true, method: "PATCH", body: JSON.stringify({ thumb: th.slice(0, 200) }) }));
         }
         return NextResponse.json({ ok: true });
       }
@@ -387,7 +546,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       if (!sent) await say(`🎬 ${m.title}${m.code ? ` (kod: ${m.code})` : ""}${m.body ? `\n\n${m.body}` : ""}${m.url ? `\n\n${m.url}` : ""}`);
       return NextResponse.json({ ok: true });
     }
-    await say(cfg.not_found || "Bunday kino topilmadi 😕 Kodni tekshiring yoki «🎬 Kinolar ro‘yxati» tugmasini bosing.");
+    let reqMarkup: Record<string, unknown> | undefined;
+    if (t.length >= 2 && t.length <= 80 && !t.startsWith("/") && bot.username && (await allow(`bfreq:${id}:${chat}`, 6, 3600))) {
+      const ri = await sb("/rest/v1/bf_requests", { service: true, method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ bot_id: id, chat_id: chat, text: t }) }).catch(() => null);
+      const row = ri?.ok ? ((await ri.json().catch(() => [])) as { id: number }[])[0] : undefined;
+      if (row) reqMarkup = { inline_keyboard: [[{ text: "🙋 Egasiga so‘rash", url: `https://t.me/${bot.username}?start=q${row.id}` }]] };
+    }
+    await say(cfg.not_found || "Bunday kino topilmadi 😕 Kodni tekshiring yoki «🎬 Kinolar ro‘yxati» tugmasini bosing.", reqMarkup);
     return NextResponse.json({ ok: true });
   }
   await say(bot.auto_reply || bot.welcome);

@@ -106,3 +106,9 @@ Botga `/owner KOD` yozing, so'ng `/start` → «🛠 Egasi paneli».
 
 ## Bot egasi: Telegram ID saytdan
 Mening botlarim → bot → «Bot egasi — Telegram ID» ga o'z ID raqamingizni yozing (ID: botga `/id` yozing yoki @userinfobot). `/owner KOD` endi shart emas (zaxira sifatida ishlaydi).
+
+## 5. Kino bot: baholash, premium va rejalashtirilgan xabar
+Avval SQL `0020_movie_pro.sql` ni Supabase'da Run qiling.
+- **👍/👎**: har kino ostida tugmalar; bosganda bot umumiy bahoni ko'rsatadi.
+- **💎 Premium** (egasi paneli): `/premium KOD` — kinoni pullik qiladi (qayta yozsangiz ochiladi). `/vip ID KUN` — foydalanuvchiga VIP (1–365 kun), `/unvip ID`. To'lovni (Click/Payme/naqd) o'zingiz qabul qilasiz.
+- **⏰ Rejalash** (faqat asosiy ega): matn → vaqt (`18:30` yoki `25.12 09:00`, Toshkent). Xabar bot faol bo'lganda yoki kunlik tekshiruvda (04:00 UTC) ketadi. Kunlik tekshiruv uchun Vercel'da `CRON_SECRET` (tasodifiy uzun matn) qo'ying.

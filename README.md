@@ -1,23 +1,32 @@
 # VITRINO — Digital Studio
 
+Premium IT-studiya platformasi: ommaviy sayt, media markaz, xizmatlar, loyihalar, buyurtmalar, CRM, xavfsiz admin panel va **Bot Factory** (mijozlar o'z Telegram kino botini yaratadi).
+
+**Stek:** Next.js 16 (App Router, TypeScript strict), Supabase (Postgres/Auth/Storage, `fetch` orqali), oddiy CSS, Vercel.
+
 ## Holat
-| Bosqich | Mazmuni | Holat |
-|---|---|---|
-| 1 | Poydevor, baza, RLS, admin yaratish skripti | Yozildi. Baza va skript testlangan; Next.js build qilinmagan |
-| 2 | Supabase ulanishi, admin login, himoyalangan /admin | Qilinmagan |
-| 3 | Xizmatlar va loyihalar (admin CRUD + ommaviy sahifalar) | Qilinmagan |
-| 4 | Buyurtma, kuzatuv, fayllar, Telegram, CRM | Qilinmagan |
-| 5 | Media, blog, yangiliklar, qo'llanmalar | Qilinmagan |
-| 6 | Dashboard, analytics, moliya, vazifalar, dizayn, SEO | Qilinmagan |
-| 7 | Backup, Playwright testlari, deploy | Qilinmagan |
+| Modul | Holat |
+|---|---|
+| Sayt, xizmatlar, loyihalar, media, buyurtma/kuzatuv, CRM, admin | Tayyor |
+| Mijoz kirishi (Google, to'g'ridan-to'g'ri OAuth) | Tayyor |
+| Admin xavfsizligi: parol, passkey, yuz (face-api), ovoz, qurilmalar, audit | Tayyor |
+| Bot Factory: Kino bot (menyu / Mini App), majburiy obuna, egasi paneli botning o'zida | Tayyor |
+| Kino pro: seriyalar, sevimlilar, baholash 👍/👎, premium/VIP, rejalashtirilgan xabar | Tayyor |
+| Tashrif hisoblagich, reklama bannerlari | Tayyor |
 
-Boshlash: [docs/INSTALLATION.md](docs/INSTALLATION.md) · Baza: [docs/DATABASE.md](docs/DATABASE.md) · Xavfsizlik: [docs/SECURITY.md](docs/SECURITY.md)
+Haqiqiy qurilmada (Telegram webhook, passkey/yuz/ovoz, fayl yuklash) qo'lda sinash kerak — avtomatik testlar mock bilan.
 
-## Arxitektura
-- `src/app` — Next.js App Router: `(public)` ommaviy sayt, `admin` boshqaruv paneli.
-- `src/features/<modul>` — har bir modulning server amallari va so'rovlari (2-bosqichdan).
-- `src/components` — qayta ishlatiladigan interfeys.
-- `src/lib` — Supabase mijozlari, validatsiya, xavfsizlik (2-bosqichdan).
-- `supabase` — migratsiyalar, seed, testlar.
+## Tuzilma
+- `src/app` — sahifalar: `(public)`, `admin`, `tg/[id]` (Mini App), `api/bf/[id]` (bot webhook), `api/cron/bf` (kunlik reja).
+- `src/features` — server amallari (`botstudio`, ...). `src/lib` — `bf.ts` (Bot Factory), `telegram.ts`, `bio.ts`, `supabase.ts`.
+- `supabase/migrations` — `0001…0020` ketma-ket Run qilinadi. `supabase/tests` — RLS testlari.
+- `docs/` — QOLLANMA, SECURITY, DATABASE, INSTALLATION.
 
-Ruxsat uch qatlamda tekshiriladi: sahifa himoyasi, server amali, bazadagi RLS.
+## Muhim env o'zgaruvchilar (Vercel)
+`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (faqat server), `GOOGLE_CLIENT_ID/SECRET`, **`BF_ENCRYPTION_KEY`** (bot tokenlarini shifrlash, 32+ belgi), `BF_KINDS` (default `movie`), `CRON_SECRET` (rejalashtirilgan xabarlar uchun). Sirlar Git'ga tushmaydi.
+
+## Xavfsizlik
+RLS hamma maxfiy jadvalda; service-role faqat serverda; admin roli har so'rovda serverda tekshiriladi; admin ro'yxatdan o'tish orqali yaratilmaydi; rate limit, yuklash tekshiruvi, audit jurnal. Batafsil: `docs/SECURITY.md`.
+
+## Ishga tushirish
+`docs/INSTALLATION.md`. Lokal: `npm install && npm run dev`; build: `npm run build`.

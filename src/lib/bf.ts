@@ -3,8 +3,8 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
 import { sb } from "./supabase";
 import { tg } from "./telegram";
 
-export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: "menu" | "miniapp"; movie_channel?: string; channel_ok?: boolean; channel_title?: string; helpers?: number[]; flow?: { step: string; file?: string; thumb?: string; title?: string; code?: string } | null };
-export type BfItem = { id: string; bot_id: string; kind: "button" | "movie" | "item"; code: string | null; title: string; body: string; url: string | null; price: string | null; sort: number; thumb?: string | null };
+export type BotConfig = { app_title?: string; app_about?: string; app_contact?: string; not_found?: string; force_channel?: string; owner_chat?: number; movie_mode?: "menu" | "miniapp"; movie_channel?: string; channel_ok?: boolean; channel_title?: string; helpers?: number[]; premium?: string[]; auto_announce?: boolean; flow?: { step: string; when?: string; file?: string; thumb?: string; title?: string; code?: string; field?: string } | null };
+export type BfItem = { id: string; bot_id: string; kind: "button" | "movie" | "item"; code: string | null; title: string; body: string; url: string | null; price: string | null; sort: number; thumb?: string | null; genre?: string | null };
 export type BfStatus = "pending" | "trial" | "active" | "expired" | "rejected";
 export type BfBot = {
   id: string; user_id: string; name: string; kind: string; description: string; username: string | null; status: BfStatus; running: boolean;
@@ -64,47 +64,12 @@ export async function getConfig(botId: string): Promise<BotConfig> {
   } catch { return {}; }
 }
 
-// Atomik birlashtirish: bazadagi funksiya JSONni qulf ostida qo'shadi, shuning uchun ikki xabar bir vaqtda kelsa ham
-// bir-birining sozlamasini (egasi, yordamchilar, kanal) o'chirib yubormaydi. Funksiya hali yo'q bo'lsa, eski usulga qaytadi.
 export async function patchConfig(botId: string, patch: Partial<BotConfig>) {
-  const rpc = await sb("/rest/v1/rpc/bf_patch_config", { service: true, method: "POST", body: JSON.stringify({ p_key: `bfc_${botId}`, p_patch: patch }) }).catch(() => null);
-  if (rpc?.ok) return rpc;
+  // Atomik birlashtirish (bir vaqtda kelgan xabarlar bir-birining holatini buzmasin)
+  const r = await sb("/rest/v1/rpc/bf_cfg_patch", { service: true, method: "POST", body: JSON.stringify({ p_key: `bfc_${botId}`, p_patch: patch }) }).catch(() => null);
+  if (r?.ok) return r;
   const next = { ...(await getConfig(botId)), ...patch };
   return sb("/rest/v1/site_settings?on_conflict=key,scope", { service: true, method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: `bfc_${botId}`, scope: "published", value: next, updated_at: new Date().toISOString() }) });
-}
-
-// Barcha obunachilarga xabar (300 tagacha). Botni bloklaganlar belgilanadi.
-export async function broadcast(botId: string, token: string, text: string, skipChat?: number) {
-  const sr = await sb(`/rest/v1/bf_subscribers?select=chat_id&bot_id=eq.${botId}&blocked=eq.false&limit=300`, { service: true });
-  const ids = sr.ok ? ((await sr.json()) as { chat_id: number }[]).map((x) => x.chat_id).filter((c) => c !== skipChat) : [];
-  let ok = 0;
-  for (let i = 0; i < ids.length; i += 25) {
-    const rs = await Promise.all(ids.slice(i, i + 25).map((c) => tg(token, "sendMessage", { chat_id: c, text })));
-    ok += rs.filter((x) => x.ok).length;
-    await Promise.all(rs.map((x, j) => (!x.ok ? sb(`/rest/v1/bf_subscribers?bot_id=eq.${botId}&chat_id=eq.${ids[i + j]}`, { service: true, method: "PATCH", body: JSON.stringify({ blocked: true }) }) : null)));
-  }
-  return { ok, total: ids.length };
-}
-
-// Vaqti kelgan rejalashtirilgan xabarlarni yuboradi. Cron shart emas: bot xabar olganda chaqiriladi.
-// Har qator PATCH bilan "band qilinadi" (sent_at is null shart), shuning uchun ikki marta yuborilmaydi.
-export async function runScheduled(botId: string, token: string) {
-  const r = await sb(`/rest/v1/bf_scheduled?select=id,text&bot_id=eq.${botId}&sent_at=is.null&run_at=lte.${encodeURIComponent(new Date().toISOString())}&order=run_at.asc&limit=3`, { service: true }).catch(() => null);
-  const due = r?.ok ? ((await r.json().catch(() => [])) as { id: number; text: string }[]) : [];
-  for (const row of due) {
-    const claim = await sb(`/rest/v1/bf_scheduled?id=eq.${row.id}&sent_at=is.null`, { service: true, method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ sent_at: new Date().toISOString() }) }).catch(() => null);
-    const won = claim?.ok ? ((await claim.json().catch(() => [])) as unknown[]).length : 0;
-    if (!won) continue;
-    const res = await broadcast(botId, token, row.text);
-    await log(botId, "info", `Rejalashtirilgan xabar yuborildi: ${res.ok}/${res.total}`);
-  }
-}
-
-export type TopRated = { code: string; avg: number; n: number };
-export async function topRated(botId: string): Promise<TopRated[]> {
-  const r = await sb("/rest/v1/rpc/bf_top_rated", { service: true, method: "POST", body: JSON.stringify({ p_bot: botId }) }).catch(() => null);
-  const j = r?.ok ? ((await r.json().catch(() => [])) as TopRated[]) : [];
-  return Array.isArray(j) ? j.map((x) => ({ code: String(x.code), avg: Number(x.avg), n: Number(x.n) })) : [];
 }
 // Egasini bot bilan bog'lash kodi (botga /owner KOD yoziladi)
 export const ownerCode = (secret: string) => createHash("sha256").update(`owner:${secret}`).digest("hex").slice(0, 8).toUpperCase();
@@ -185,4 +150,70 @@ export async function movieStats(botId: string): Promise<MovieStats> {
   const r = await sb("/rest/v1/rpc/bf_movie_stats", { service: true, method: "POST", body: JSON.stringify({ p_bot: botId }) }).catch(() => null);
   const j = r?.ok ? ((await r.json().catch(() => null)) as Partial<MovieStats> | null) : null;
   return { total: Number(j?.total ?? 0), d1: Number(j?.d1 ?? 0), d7: Number(j?.d7 ?? 0), top: Array.isArray(j?.top) ? j!.top.map((x) => ({ code: String(x.code), n: Number(x.n) })) : [] };
+}
+
+// Obunachilarga ommaviy xabar (300 tagacha). Yetib bormagan (bloklagan) foydalanuvchilar belgilanadi.
+export async function sendBroadcast(botId: string, token: string, text: string, except?: number) {
+  const sr = await sb(`/rest/v1/bf_subscribers?select=chat_id&bot_id=eq.${botId}&blocked=eq.false&limit=300`, { service: true });
+  const ids = sr.ok ? ((await sr.json()) as { chat_id: number }[]).map((x) => x.chat_id).filter((c) => c !== except) : [];
+  let okN = 0;
+  for (let i = 0; i < ids.length; i += 25) {
+    const rs = await Promise.all(ids.slice(i, i + 25).map((c) => tg(token, "sendMessage", { chat_id: c, text })));
+    okN += rs.filter((x) => x.ok).length;
+    await Promise.all(rs.map((x, j) => (!x.ok ? sb(`/rest/v1/bf_subscribers?bot_id=eq.${botId}&chat_id=eq.${ids[i + j]}`, { service: true, method: "PATCH", body: JSON.stringify({ blocked: true }) }) : null)));
+  }
+  return { ok: okN, total: ids.length };
+}
+// Vaqti kelgan rejalashtirilgan xabarlarni yuboradi. Har bir xabar atomik "egallanadi" — ikki marta ketmaydi.
+export async function runDue(botId: string, token: string) {
+  const r = await sb(`/rest/v1/bf_sched?select=id,text&bot_id=eq.${botId}&done=eq.false&send_at=lte.${encodeURIComponent(new Date().toISOString())}&order=send_at.asc&limit=3`, { service: true }).catch(() => null);
+  const due = r?.ok ? ((await r.json().catch(() => [])) as { id: string; text: string }[]) : [];
+  let n = 0;
+  for (const d of due) {
+    const c = await sb(`/rest/v1/bf_sched?id=eq.${d.id}&done=eq.false`, { service: true, method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ done: true }) }).catch(() => null);
+    const got = c?.ok ? ((await c.json().catch(() => [])) as unknown[]) : [];
+    if (!got.length) continue;
+    await sendBroadcast(botId, token, d.text); n++;
+  }
+  return n;
+}
+
+// ===== Kino bot: e'lon, so'rovlar, janrlar =====
+export const GENRES = ["Jangari", "Komediya", "Drama", "Qo‘rqinchli", "Fantastika", "Multfilm", "Melodrama", "Triller", "Serial", "Tarixiy", "Sarguzasht", "Hujjatli"];
+const escH = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// Yangi kino e'loni: muqova (bo'lsa) + sarlavha + "Ko'rish" tugmasi. Muqova yuborilmasa oddiy xabar ketadi.
+export async function announceMovie(botId: string, token: string, uname: string | null, m: { code: string; title: string; body?: string | null; thumb?: string | null; genre?: string | null }, except?: number) {
+  const cap = `🆕 <b>Yangi kino!</b>\n\n🎬 <b>${escH(m.title)}</b>${m.genre ? `\n🏷 ${escH(m.genre)}` : ""}${m.body ? `\n\n<i>${escH(m.body.slice(0, 250))}</i>` : ""}\n\n🔑 Kod: <code>${escH(m.code)}</code>`;
+  const markup = uname ? { reply_markup: { inline_keyboard: [[{ text: "▶ Ko‘rish", url: `https://t.me/${uname}?start=k${m.code}` }]] } } : {};
+  const sr = await sb(`/rest/v1/bf_subscribers?select=chat_id&bot_id=eq.${botId}&blocked=eq.false&limit=300`, { service: true });
+  const ids = sr.ok ? ((await sr.json()) as { chat_id: number }[]).map((x) => x.chat_id).filter((c) => c !== except) : [];
+  let okN = 0;
+  for (let i = 0; i < ids.length; i += 25) {
+    const rs = await Promise.all(ids.slice(i, i + 25).map(async (c) => {
+      if (m.thumb) { const r = await tg(token, "sendPhoto", { chat_id: c, photo: m.thumb, caption: cap, parse_mode: "HTML", ...markup }); if (r.ok) return r; }
+      return tg(token, "sendMessage", { chat_id: c, text: cap, parse_mode: "HTML", ...markup });
+    }));
+    okN += rs.filter((x) => x.ok).length;
+    await Promise.all(rs.map((x, j) => (!x.ok ? sb(`/rest/v1/bf_subscribers?bot_id=eq.${botId}&chat_id=eq.${ids[i + j]}`, { service: true, method: "PATCH", body: JSON.stringify({ blocked: true }) }) : null)));
+  }
+  return { ok: okN, total: ids.length };
+}
+
+// Kino so'ragan foydalanuvchilarga: so'ragan kino qo'shilganda xabar (nom/kod mos kelsa). Har so'rov bir marta.
+export async function notifyRequesters(botId: string, token: string, uname: string | null, m: { code: string; title: string }) {
+  const r = await sb(`/rest/v1/bf_requests?select=id,chat_id,text&bot_id=eq.${botId}&sent_at=not.is.null&notified_at=is.null&limit=200`, { service: true }).catch(() => null);
+  const rows = r?.ok ? ((await r.json().catch(() => [])) as { id: number; chat_id: number; text: string }[]) : [];
+  const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const nt = norm(m.title), hay = `${nt} ${m.code.toLowerCase()}`;
+  let n = 0;
+  for (const row of rows) {
+    const q = norm(row.text);
+    if (n >= 50 || q.length < 3 || !(hay.includes(q) || (nt.length >= 3 && q.includes(nt)))) continue;
+    const claim = await sb(`/rest/v1/bf_requests?id=eq.${row.id}&notified_at=is.null`, { service: true, method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ notified_at: new Date().toISOString() }) }).catch(() => null);
+    if (!claim?.ok || !((await claim.json().catch(() => [])) as unknown[]).length) continue;
+    n++;
+    await tg(token, "sendMessage", { chat_id: row.chat_id, text: `🎉 Siz so‘ragan kino qo‘shildi!\n\n🎬 ${m.title}\n🔑 Kod: ${m.code}`, ...(uname ? { reply_markup: { inline_keyboard: [[{ text: "▶ Ko‘rish", url: `https://t.me/${uname}?start=k${m.code}` }]] } } : {}) });
+  }
+  return n;
 }

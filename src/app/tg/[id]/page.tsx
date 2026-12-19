@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import { notFound } from "next/navigation";
-import { UUID, getConfig, isLive, movieStats, topRated, type BfBot, type BfItem } from "@/lib/bf";
+import { UUID, getConfig, isLive, movieStats, type BfBot, type BfItem } from "@/lib/bf";
 import { list } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -70,9 +70,9 @@ function isFav(x){return favs.indexOf(x.i)>-1}
 function toggleFav(x){var k=favs.indexOf(x.i);if(k>-1)favs.splice(k,1);else favs.push(x.i);try{localStorage.setItem('fav:'+D.id,JSON.stringify(favs))}catch(e){}hap()}
 function go(a){a.addEventListener('click',function(e){e.stopPropagation();var w=W();if(w&&w.openTelegramLink&&/^https:\\/\\/t\\.me\\//.test(a.href)){e.preventDefault();w.openTelegramLink(a.href)}})}
 function dl(x,p){return 'https://t.me/'+D.bot+'?start='+p+x.c}
-function match(x){if(qv&&(x.t+' '+(x.c||'')).toLowerCase().indexOf(qv)<0)return false;if(flt==='fav')return isFav(x);if(flt==='new')return x.nw;if(flt==='hot')return x.h||x.r>0;return true}
+function match(x){if(qv&&(x.t+' '+(x.c||'')).toLowerCase().indexOf(qv)<0)return false;if(flt.indexOf('g:')===0)return x.g===flt.slice(2);if(flt==='fav')return isFav(x);if(flt==='new')return x.nw;if(flt==='hot')return x.h||x.r>0;return true}
 var list=document.getElementById('ls'),emp=document.getElementById('em'),cnt=document.getElementById('cn');
-function tags(x,box){if(x.c)box.appendChild(el('span',null,'🔑 '+x.c));if(x.r>0)box.appendChild(el('span',null,'⭐ '+x.r+' ('+x.n+')'));if(x.h)box.appendChild(el('span',null,'🔥 Mashhur'));if(x.nw)box.appendChild(el('span',null,'🆕 Yangi'));if(x.p)box.appendChild(el('span',null,x.p))}
+function tags(x,box){if(x.c)box.appendChild(el('span',null,'🔑 '+x.c));if(x.g)box.appendChild(el('span',null,'🏷 '+x.g));if(x.r>0)box.appendChild(el('span',null,'⭐ '+x.r+' ('+x.n+')'));if(x.h)box.appendChild(el('span',null,'🔥 Mashhur'));if(x.nw)box.appendChild(el('span',null,'🆕 Yangi'));if(x.p)box.appendChild(el('span',null,x.p))}
 function card(x,k){var c=el('div','card');c.style.animationDelay=Math.min(k,8)*40+'ms';c.appendChild(poster(x));var b=el('div','bd');b.appendChild(el('div','ti',x.t));if(x.b)b.appendChild(el('div','me',x.b));var tg=el('div','tg');tags(x,tg);if(tg.childNodes.length)b.appendChild(tg);
 if(D.movie){var ac=el('div','ac');if(D.bot&&x.c){var a=el('a','go','▶ Ko‘rish');a.href=dl(x,'k');go(a);ac.appendChild(a)}var h=el('button','hb'+(isFav(x)?' on':''),isFav(x)?'❤️':'🤍');h.setAttribute('aria-label','Sevimli');h.addEventListener('click',function(e){e.stopPropagation();toggleFav(x);h.className='hb'+(isFav(x)?' on':'');h.textContent=isFav(x)?'❤️':'🤍';if(flt==='fav')render()});ac.appendChild(h);b.appendChild(ac)}
 c.appendChild(b);c.addEventListener('click',function(){sheet(x)});return c}
@@ -82,10 +82,11 @@ function closeS(){ov.className='ov'}
 ov.addEventListener('click',function(e){if(e.target===ov)closeS()});
 function sheet(x){sh.textContent='';sh.appendChild(el('div','gr'));var hd=el('div','hd');hd.appendChild(poster(x));var r=el('div');r.appendChild(el('h2',null,x.t));if(x.c)r.appendChild(el('span','cd',x.c));var tg=el('div','tg');tags(x,tg);r.appendChild(tg);hd.appendChild(r);sh.appendChild(hd);
 if(x.b)sh.appendChild(el('div','de',x.b));
-if(D.movie&&D.bot&&x.c){sh.appendChild(el('div','me','Baho bering:'));var rt=el('div','rt');[1,2,3,4,5].forEach(function(n){var a=el('a',null,n+'⭐');a.href=dl({c:n+x.c},'r');go(a);rt.appendChild(a)});sh.appendChild(rt);
+if(D.movie&&D.bot&&x.c){sh.appendChild(el('div','me','Baho bering:'));var rt=el('div','rt');[['u','👍 Yoqdi'],['d','👎 Yoqmadi']].forEach(function(p){var a=el('a',null,p[1]);a.href=dl(x,p[0]);go(a);rt.appendChild(a)});sh.appendChild(rt);
 var row=el('div','row');var a=el('a','p','▶ Botda ko‘rish');a.href=dl(x,'k');go(a);row.appendChild(a);var s=el('a',null,'📤 Ulashish');s.href='https://t.me/share/url?url='+encodeURIComponent('https://t.me/'+D.bot+'?start=k'+x.c)+'&text='+encodeURIComponent('🎬 '+x.t);go(s);row.appendChild(s);sh.appendChild(row)}
 var cb=el('div','row');cb.style.marginTop='8px';var cl=el('a',null,'Yopish');cl.addEventListener('click',closeS);cb.appendChild(cl);sh.appendChild(cb);ov.className='ov on';hap()}
 var q=document.getElementById('q');if(q)q.addEventListener('input',function(){qv=q.value.trim().toLowerCase();render()});
+var chb=document.querySelector('.ch');if(chb){var gs=[];items.forEach(function(x){if(x.g&&gs.indexOf(x.g)<0)gs.push(x.g)});gs.sort();gs.forEach(function(g){var b=el('button',null,'🏷 '+g);b.setAttribute('data-f','g:'+g);chb.appendChild(b)})}
 document.querySelectorAll('.ch button').forEach(function(b){b.addEventListener('click',function(){flt=b.getAttribute('data-f');document.querySelectorAll('.ch button').forEach(function(o){o.className=o===b?'on':''});hap();render()})});
 render();
 })();`;
@@ -97,20 +98,18 @@ export default async function MiniApp({ params }: { params: Promise<{ id: string
   const [bot] = await list<Pick<BfBot, "id" | "name" | "kind" | "username" | "status" | "trial_ends_at" | "paid_until" | "deleted_at" | "running">>(`bf_bots?select=id,name,kind,username,status,trial_ends_at,paid_until,deleted_at,running&id=eq.${id}`, { service: true });
   if (!bot || !["miniapp", "movie"].includes(bot.kind) || !bot.running || !isLive(bot)) return notFound();
   const movie = bot.kind === "movie";
-  const [cfg, items, stats, rated] = await Promise.all([
+  const [cfg, items, stats] = await Promise.all([
     getConfig(id),
     list<BfItem>(`bf_items?select=*&bot_id=eq.${id}&kind=eq.${movie ? "movie" : "item"}&order=sort.asc,created_at.asc&limit=${movie ? 300 : 60}`, { service: true }),
     movie ? movieStats(id) : Promise.resolve(null),
-    movie ? topRated(id) : Promise.resolve([]),
   ]);
   const hot = new Set((stats?.top ?? []).map((x) => x.code.toLowerCase()));
-  const rate = new Map(rated.map((x) => [x.code.toLowerCase(), x]));
   const fresh = new Set(items.slice(-6).map((x) => x.id));
   const data = {
     id, movie, bot: bot.username ?? "",
     items: items.map((x) => {
-      const c = (x.code ?? "").toLowerCase(), rt = rate.get(c);
-      return { i: x.id, t: x.title, b: x.body ?? "", c: x.code ?? "", p: x.price ?? "", u: (x as BfItem & { thumb?: string | null }).thumb ? `/api/bf/${id}/cover/${x.id}` : x.url && /^https:\/\//.test(x.url) ? x.url : "", h: movie && hot.has(c), r: rt?.avg ?? 0, n: rt?.n ?? 0, nw: movie && items.length > 6 && fresh.has(x.id) };
+      const c = (x.code ?? "").toLowerCase();
+      return { i: x.id, t: x.title, b: x.body ?? "", c: x.code ?? "", p: x.price ?? "", u: (x as BfItem & { thumb?: string | null }).thumb ? `/api/bf/${id}/cover/${x.id}` : x.url && /^https:\/\//.test(x.url) ? x.url : "", g: x.genre ?? "", h: movie && hot.has(c), r: 0, n: 0, nw: movie && items.length > 6 && fresh.has(x.id) };
     }),
   };
   const json = JSON.stringify(data).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, "");

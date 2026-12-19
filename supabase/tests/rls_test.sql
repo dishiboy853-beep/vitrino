@@ -233,3 +233,21 @@ reset role;
 set role service_role;
 select public.t_ok((select (public.bf_movie_stats(gen_random_uuid())->>'total')::int) = 0, 'service_role statistikani oladi');
 reset role;
+
+-- 0020: baholash, VIP, rejalashtirilgan xabarlar, atomik sozlama
+set role anon;
+select public.t_denied('select * from public.bf_votes', 'anon baholarni ko''ra olmaydi');
+select public.t_denied('select * from public.bf_vip_list', 'anon VIP ro''yxatini ko''ra olmaydi');
+select public.t_denied('select * from public.bf_sched', 'anon rejalarni ko''ra olmaydi');
+select public.t_denied('select public.bf_cfg_patch(''bfc_x'', ''{}''::jsonb)', 'anon sozlamani o''zgartira olmaydi');
+set role authenticated;
+select public.t_denied('select public.bf_cfg_patch(''bfc_x'', ''{}''::jsonb)', 'authenticated sozlamani o''zgartira olmaydi');
+select public.t_denied('select public.bf_movie_rating(gen_random_uuid(), ''1'')', 'authenticated baho funksiyasini chaqira olmaydi');
+reset role;
+set role service_role;
+select public.bf_cfg_patch('bfc_t1', '{"a":1}'::jsonb);
+select public.bf_cfg_patch('bfc_t1', '{"b":2}'::jsonb);
+select public.t_ok((select (value->>'a')::int + (value->>'b')::int from public.site_settings where key = 'bfc_t1' and scope = 'published') = 3, 'sozlama atomik birlashadi (a va b saqlanadi)');
+select public.t_ok((select (public.bf_movie_rating(gen_random_uuid(), '1')->>'up')::int) = 0, 'service_role bahoni oladi');
+delete from public.site_settings where key = 'bfc_t1';
+reset role;

@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Reel (kinodan video kesish): ffmpeg dasturi va shrift serverga qo'shib yuboriladi
+  outputFileTracingIncludes: { "/api/bf/[id]": ["./node_modules/ffmpeg-static/ffmpeg", "./assets/reel-font.ttf"] },
   // Buyurtma fayli (5 MB) server amali orqali o'tadi.
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
